@@ -8,6 +8,13 @@
 
 The JAWS contract defines the HCL interfaces a platform owner uses to offer pipelines and a project team uses to submit deployments and jobs. The two interfaces share one contract version.
 
+## Documentation
+
+| Author | Guide | Generated field reference |
+| --- | --- | --- |
+| Platform owner | [Register accounts, grant pipelines and bind targets](docs/platform.md) | [Platform fields and workload requirements](docs/reference/platform.md) |
+| Project team | [Publish a site, train a model and release a service](docs/project.md) | [Project fields and operation inputs](docs/reference/project.md) |
+
 ## Start with a site publication
 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and exact files the publisher owns. The project's entire declaration fits in one file.

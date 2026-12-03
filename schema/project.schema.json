@@ -4,14 +4,16 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"const": "0.3.0"},
-    "project": {"$ref": "#/$defs/name"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.3.0"},
+    "project": {"description": "Project ID assigned in platform onboarding.", "$ref": "#/$defs/name"},
     "deployment": {
+      "description": "Named operation that updates an enrolled target.",
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {"$ref": "#/$defs/operation"}
     },
     "job": {
+      "description": "Named operation that runs bounded work.",
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {"$ref": "#/$defs/operation"}
@@ -24,8 +26,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "uses": {"$ref": "#/$defs/name"},
+        "uses": {"description": "Label of a pipeline granted to the project.", "$ref": "#/$defs/name"},
         "inputs": {
+          "description": "Settings delegated by the selected pipeline.",
           "type": "object",
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {
