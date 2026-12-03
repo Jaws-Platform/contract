@@ -24,6 +24,10 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests/contract -v
 ```
 
+## Contract documentation
+
+Edit the JSON schemas to change field definitions. Edit the example HCL files to change the snippets shown in the platform and project guides. Run `python3 scripts/generate-docs.py` and commit the resulting Markdown with the source change. CI runs `python3 scripts/generate-docs.py --check` to catch stale pages.
+
 ## Commits
 
 Each commit message is a **single-line** Conventional Commit with a type and a scope:

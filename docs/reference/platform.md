@@ -1,0 +1,128 @@
+# Platform field reference
+
+Contract 0.3.0. Generated from the [platform schema](../../schema/platform.schema.json).
+
+Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
+
+## Top-level fields
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `contract_version` | yes | `"0.3.0"` | Version of the shared platform and project interface. |
+| `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
+| `registries` | no | list of one of `accounts`, `pipelines`, `profiles`, `sites`, `onboarding`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
+| `account` | no | map from [name](#name) to object |  |
+| `account.<label>.aws_account_id` | yes | string, max length `12`, matches `^[0-9]{12}$` | Twelve-digit identifier of an existing AWS account. |
+| `profile` | no | map from [name](#name) to [profile](#profile) |  |
+| `pipeline` | no | map from [name](#name) to [pipeline](#pipeline) |  |
+| `onboarding` | yes | map from [name](#name) to [onboarding](#onboarding) |  |
+| `site` | no | map from [name](#name) to [site](#site) |  |
+
+## name
+
+string, matches `^[A-Za-z0-9]`, excludes pattern `[^A-Za-z0-9._-]`
+
+## profile
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `instance_type` | yes | string, min length `1` | Instance type selected by the platform owner. |
+| `market` | yes | one of `spot`, `on-demand` | Purchase option used for compute. |
+| `max_hours` | yes | integer, minimum `1` | Runtime limit in hours. For training it covers the entire campaign. |
+| `whole_cores` | no | boolean | Request whole CPU cores for the workload. |
+
+## site
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `url` | yes | string, format `uri`, matches `^https://[^\s/?#@]+(?:/[^\s?#]*)?$`, excludes pattern `\s` | The usual HTTPS site address displayed in the local preview. |
+| `owned_files` | yes | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f]\|(?:^\|/)\.{1,2}(?:/\|$)`, distinct items | Exact keys this publisher may add, overwrite or propose to remove. Missing entries remain protected. |
+| `immutable_paths` | no | list of string, min length `1`, distinct items | Cache-policy patterns for site assets. The owned_files list controls file ownership. |
+| `audience` | no | list of string, min length `1`, min items `1`, distinct items | Identities or groups permitted to access a private site. |
+| `mounts` | no | map from [name](#name) to object | Named document sources available to the site. |
+| `mounts.<label>.source` | yes | string, min length `1` | Identifier of the mounted document source. |
+| `mounts.<label>.read_prefixes` | yes | list of string, min length `1`, distinct items | Prefixes the site may read from this source. |
+
+## onboarding
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `organization` | yes | [name](#name) | Organization that owns the enrolled repository. |
+| `repository` | yes | [name](#name) | Name of the enrolled repository. |
+| `pipelines` | yes | list of [name](#name), distinct items | Pipeline labels granted to this repository. |
+| `site` | no | [name](#name) |  |
+| `environments` | no | map from [name](#name) to [name](#name) | Maps stage targets to registered account aliases. |
+| `image_sources` | no | list of [name](#name), distinct items | Image sources permitted for this project. |
+
+## pipeline
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `workload` | yes | one of `site-publish`, `private-site`, `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training`, `container-service`, `databricks-workspace` | Built-in behavior selected for the pipeline. |
+| `project_inputs` | yes | list of [name](#name), distinct items | Input names the project must supply when using this pipeline. |
+| `allowed_paths` | no | list of string, min length `1`, distinct items | Source paths permitted by a mirror pipeline. |
+| `writes` | no | list of string, min length `1`, distinct items | Output locations the pipeline may write. |
+| `reads` | no | list of string, min length `1`, distinct items | Data locations the pipeline may read. |
+| `submitters` | no | list of string, min length `1`, distinct items | Identities permitted to submit the operation. |
+| `allowed_profiles` | no | list of string, min length `1`, distinct items | Compute profiles available for project selection. |
+| `verify` | no | string, min length `1` | Verification policy for imported or published data. |
+| `retention` | no | string, min length `1` | Retention policy for data produced by the pipeline. |
+| `evaluation` | no | string, min length `1` | Type of evaluation performed by the job. |
+| `resume` | no | string, min length `1` | Checkpoint recovery policy for a training campaign. |
+| `cost_center` | no | string, min length `1` | Cost attribution label for the workload. |
+| `profile` | no | [name](#name) |  |
+| `stages` | no | list of [stage](#stage), min items `1` | Ordered targets and gates for a container release. |
+
+### Fields by workload
+
+Every pipeline requires `workload` and `project_inputs`. The table lists the extra fields permitted for each workload. A delegated input becomes required in a project that uses the pipeline.
+
+| Workload | Other required fields | Other optional fields | Allowed project inputs |
+| --- | --- | --- | --- |
+| `site-publish` | — | — | exactly `["directory"]` |
+| `private-site` | — | — | exactly `["directory"]` |
+| `private-mirror` | `allowed_paths`, `writes` | — | `paths` |
+| `dataset-import` | `submitters`, `writes`, `verify`, `retention` | — | `manifest` |
+| `run-publication` | `submitters`, `writes`, `verify`, `retention` | — | `audit_file` |
+| `cpu-job` | `profile`, `writes` | `reads` | `entrypoint` |
+| `cpu-evaluation` | `profile`, `evaluation` | — | `entrypoint`, `settings`, `openings` |
+| `gpu-training` | `allowed_profiles`, `reads`, `writes`, `resume` | — | `entrypoint`, `profile`, `dataset`, `output` |
+| `container-service` | `stages` | — | `acceptance_test` |
+| `databricks-workspace` | `reads`, `cost_center` | — | `reads` |
+
+## gate
+
+Choose this form for `healthy_for`.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `healthy_for` | yes | string, matches `^[1-9][0-9]*(s\|m\|h)$` | Required period of observed health. |
+
+Choose this form for `approval`.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `approval` | yes | [name](#name) | Approver required to pass the gate. |
+
+Choose this form for `verified_evaluation`.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `verified_evaluation` | yes | object |  |
+| `verified_evaluation.producer` | yes | string, min length `1` | Project and job that produce evaluation evidence. |
+| `verified_evaluation.baseline` | yes | `"current-champion"` | Baseline against which the evaluation must be verified. |
+| `verified_evaluation.reuse` | yes | `"exact-match"` | Rule for reusing prior evaluation evidence. |
+
+Choose this form for `test`.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `test` | yes | `"project.acceptance_test"` | Project acceptance test to run. |
+
+## stage
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `target` | yes | [name](#name) | Environment name bound by project onboarding. |
+| `before_deploy` | no | list of [gate](#gate), min items `1` | Ordered gates evaluated before deployment to this target. |
+| `after_deploy` | no | list of [gate](#gate), min items `1` | Ordered gates evaluated after deployment to this target. |
