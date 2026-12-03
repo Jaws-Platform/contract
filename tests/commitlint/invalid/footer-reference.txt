@@ -1,0 +1,3 @@
+fix(examples): require a build directory
+
+Closes #12

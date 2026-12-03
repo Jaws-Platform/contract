@@ -1,0 +1,1 @@
+revert(examples): restore the site example

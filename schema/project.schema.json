@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JAWS project · normalized HCL 0.3.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {"const": "0.3.0"},
+    "project": {"$ref": "#/$defs/name"},
+    "deployment": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/operation"}
+    },
+    "job": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/operation"}
+    }
+  },
+  "required": ["contract_version", "project"],
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9]", "not": {"pattern": "[^A-Za-z0-9._-]"}},
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uses": {"$ref": "#/$defs/name"},
+        "inputs": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {
+            "oneOf": [
+              {"type": "string", "minLength": 1},
+              {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
+            ]
+          }
+        }
+      },
+      "required": ["uses"]
+    }
+  }
+}

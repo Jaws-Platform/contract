@@ -1,0 +1,12 @@
+# Fictional account IDs for this example.
+account "tooling" {
+  aws_account_id = "111111111111"
+}
+
+account "development" {
+  aws_account_id = "222222222222"
+}
+
+account "production" {
+  aws_account_id = "333333333333"
+}
