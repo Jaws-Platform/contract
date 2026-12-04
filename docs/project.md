@@ -8,7 +8,7 @@ The reports team needs storage before it has a deployment or job. Its entire dec
 
 <!-- example: projects/reports.hcl -->
 ```hcl
-contract_version = "0.5.0"
+contract_version = "0.6.0"
 project          = "reports"
 
 resource "results" {
@@ -17,6 +17,8 @@ resource "results" {
 }
 ```
 <!-- end example -->
+
+The `reports` enrollment requests `results` as its first physical name. The `cost-reports` team writes the same resource block and its platform sets `name_prefix = "finance"`, so its preview requests `finance-results` first. Both grants allow the same declaration in dev or prod. Project authors select the logical label, offering and granted environment. Only the platform can set the naming prefix. The executor selects any collision suffix and shows the exact proposed name for review. [Cost reports declaration](../examples/projects/cost-reports.hcl) · [Platform naming examples](platform.md#choose-a-project-wide-resource-name-prefix)
 
 Preview shows the resolved target, private visibility, enabled versioning, intended access and current usage. The reports grant allows `results` in prod and requires platform approval for that environment. Preview and approval reserve no capacity. Another qualifying request can take the last slot before this apply. After readiness, use the returned data identity and allowed prefix. The binding includes the physical bucket location.
 
@@ -35,7 +37,7 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.5.0"
+contract_version = "0.6.0"
 project          = "docs"
 
 deployment "publish" {
@@ -53,7 +55,7 @@ The forecast team declares two operations. Submitting `train` requests a bounded
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.5.0"
+contract_version = "0.6.0"
 project          = "forecast"
 
 job "train" {
@@ -75,4 +77,4 @@ deployment "release" {
 
 When a declaration is rejected, check the repository’s onboarding, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Onboarding](../examples/platform/registries/onboarding.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
 
-For a 0.4.0 deployment-only or job-only project, set `contract_version = "0.5.0"` when your platform upgrades. Keep the existing operation labels, pipelines and inputs. Resource blocks are optional. [Upgrade from 0.4.0](../README.md#upgrade-from-040)
+For a 0.5.0 project, update only `contract_version` to `"0.6.0"` when the platform upgrades. The resource and operation blocks keep their existing fields. [Upgrade from 0.5.0](../README.md#upgrade-from-050)

@@ -18,14 +18,14 @@ def standalone_project(examples, project, kind):
     return document
 
 
-class UpgradeFromV040(unittest.TestCase):
+class ReleasedContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         checkout = TemporaryDirectory()
         cls.addClassCleanup(checkout.cleanup)
         previous = Path(checkout.name)
         archive = subprocess.check_output(
-            ["git", "archive", "--format=zip", "v0.4.0", "examples", "schema"], cwd=ROOT
+            ["git", "archive", "--format=zip", cls.tag, "examples", "schema"], cwd=ROOT
         )
         with ZipFile(BytesIO(archive)) as release:
             release.extractall(previous)
@@ -37,10 +37,14 @@ class UpgradeFromV040(unittest.TestCase):
         cls.platform_schema = validator("platform")
         cls.project_schema = validator("project")
 
+
+class UpgradeFromV040(ReleasedContract):
+    tag = "v0.4.0"
+
     def test_existing_platform_only_needs_version_update(self):
         self.old_platform_schema.validate(self.previous_platform)
         self.assertFalse(self.platform_schema.is_valid(self.previous_platform))
-        self.platform_schema.validate(dict(self.previous_platform, contract_version="0.5.0"))
+        self.platform_schema.validate(dict(self.previous_platform, contract_version=self.current_platform["contract_version"]))
 
     def test_deployment_only_and_job_only_keep_their_operations(self):
         for project, kind, label in [("docs", "deployment", "publish"), ("forecast", "job", "train")]:
@@ -50,7 +54,7 @@ class UpgradeFromV040(unittest.TestCase):
                 self.old_project_schema.validate(old)
                 self.assertFalse(self.project_schema.is_valid(old))
                 self.project_schema.validate(new)
-                self.assertEqual(new, dict(old, contract_version="0.5.0"))
+                self.assertEqual(new, dict(old, contract_version=self.current_platform["contract_version"]))
                 pipeline = new[kind][label]["uses"]
                 enrollment = self.current_platform["onboarding"][project]
                 self.assertEqual(enrollment, self.previous_platform["onboarding"][project])
@@ -77,3 +81,38 @@ class UpgradeFromV040(unittest.TestCase):
         self.assertEqual(list(errors[0].path), ["onboarding", "forecast"])
         self.assertEqual(errors[0].validator, "additionalProperties")
         self.assertIn("resource_grants", errors[0].message)
+
+
+class UpgradeFromV050(ReleasedContract):
+    tag = "v0.5.0"
+
+    def test_existing_enrollments_keep_their_grants_and_omit_the_prefix(self):
+        current = self.current_platform
+        self.old_platform_schema.validate(self.previous_platform)
+        self.platform_schema.validate(dict(self.previous_platform,
+                                           contract_version=current["contract_version"]))
+        for project, old in self.previous_platform["onboarding"].items():
+            with self.subTest(project=project):
+                self.assertEqual(current["onboarding"][project], old)
+                self.assertNotIn("name_prefix", old)
+
+    def test_project_declarations_only_need_the_version_update(self):
+        for path in (self.previous_examples / "projects").glob("*.hcl"):
+            with self.subTest(project=path.stem):
+                kinds = ["deployment", "job", "resource"]
+                old = read_fixture(path, kinds)
+                current = read_fixture(EXAMPLES / "projects" / path.name, kinds)
+                self.old_project_schema.validate(old)
+                self.project_schema.validate(current)
+                self.assertEqual(current, dict(old, contract_version=self.current_platform["contract_version"]))
+
+    def test_released_schema_rejects_the_new_onboarding_setting(self):
+        hub = self.previous_platform
+        registration = dict(hub["onboarding"]["reports"], name_prefix="finance")
+        updated = dict(hub, onboarding=dict(hub["onboarding"], reports=registration))
+        errors = list(self.old_platform_schema.iter_errors(updated))
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(list(errors[0].path), ["onboarding", "reports"])
+        self.assertEqual(errors[0].validator, "additionalProperties")
+        self.assertIn("name_prefix", errors[0].message)
+        self.platform_schema.validate(dict(updated, contract_version=self.current_platform["contract_version"]))

@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.5.0",
+  "title": "JAWS platform · normalized HCL 0.6.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.5.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.6.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
@@ -145,6 +145,12 @@
       "additionalProperties": false,
       "properties": {
         "repository": {"description": "Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately.", "$ref": "#/$defs/repository_url"},
+        "name_prefix": {
+          "description": "Optional prefix for new physical names the platform selects for this project across environments and resource kinds. Omit to use the base name alone. When set, join the prefix and base with a hyphen and validate the complete name for its resource kind. Existing and in-flight bindings keep their recorded names.",
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",
+          "not": {"pattern": "[^a-z0-9-]"}
+        },
         "pipelines": {"description": "Pipeline labels granted to this repository.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
         "resource_grants": {
           "description": "Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind.",

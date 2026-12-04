@@ -8,7 +8,7 @@ Start with the platform entry file in your protected platform repository. Each r
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.5.0"
+contract_version = "0.6.0"
 tooling_account  = "tooling"
 registries       = ["accounts", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
 ```
@@ -54,12 +54,45 @@ onboarding "reports" {
     }
   }
 }
+
+onboarding "cost-reports" {
+  repository   = "https://git.example.org/teams/cost-reports"
+  name_prefix  = "finance"
+  pipelines    = []
+  environments = { dev = "development", prod = "production" }
+
+  resource_grants = {
+    "s3-bucket" = {
+      resource_types       = ["private-bucket"]
+      environments         = ["dev", "prod"]
+      max_per_project      = 2
+      allowed_names        = ["results"]
+      approval_required_in = ["prod"]
+    }
+  }
+}
 ```
 <!-- end example -->
 
 Use the same URL spelling in the enrollment and the submission, including path case, any port and any `.git` suffix. Omit credentials, query strings, fragments and a trailing slash. The URL identifies the source repository. Your build process handles checkout. At deployment time, the executor must verify the submitting identity through its configured trust mechanism and match it to the enrolled repository before applying the pipeline grants.
 
-**Upgrading an existing enrollment.** From 0.4.0, set `contract_version = "0.5.0"` in the platform entry file and each project file when the executor supports 0.5.0. Existing pipelines, site bindings and data-access grants keep their scope. Bucket creation requires an explicit resource grant. An enrollment still on 0.3.0 also needs its full repository URL. For example, replace `organization = "example-org"` and `repository = "product-docs"` with `repository = "https://github.com/example-org/product-docs"`. [Contract upgrade](../README.md#upgrade-from-040)
+**Upgrading an existing enrollment.** Set `contract_version = "0.6.0"` in the platform and project files when the executor supports this version. Existing enrollments can omit `name_prefix`. Existing and in-flight resources keep their recorded names, state and lock locations, and recovery access. [Upgrade from 0.5.0](../README.md#upgrade-from-050)
+
+## Choose a project-wide resource name prefix
+
+The `reports` enrollment above omits `name_prefix`. The `cost-reports` enrollment sets it to `"finance"` once for every environment. Use lowercase ASCII letters, digits and internal hyphens. The executor validates the complete physical name against each resource kind's naming rules. A later prefix change or removal applies only to future allocations.
+
+Both teams declare `resource "results"`. The following examples assume a new allocation in the registered production account `333333333333`. [Reports project](../examples/projects/reports.hcl) · [Cost reports project](../examples/projects/cost-reports.hcl) · [Accounts](../examples/platform/registries/accounts.hcl)
+
+| Onboarding | S3 availability | Physical name in preview |
+| --- | --- | --- |
+| Prefix omitted | `results` available | `results` |
+| `name_prefix = "finance"` | `finance-results` available | `finance-results` |
+| `name_prefix = "finance"` | Confirmed collision on `finance-results`, fallback available | `finance-results-333333333333` |
+
+Only a confirmed collision allows the fallback. Take the 12-digit ID from the verified target workload account. Hold an inconclusive check. If the fallback is taken, invalid, or longer than 63 characters, request another permitted logical name. Apply uses the reviewed name. If that name becomes unavailable, require a fresh preview and any applicable approval. After an uncertain create, reconcile the original reservation and binding before retrying.
+
+The prefix also applies to new project roles and workers when the platform creates them. Shared tooling uses its own unbranded platform-scoped names. Owner-supplied role ARNs, AWS-assigned identifiers, application object-key paths and CLI names keep their existing meanings.
 
 ## Grant a private bucket
 

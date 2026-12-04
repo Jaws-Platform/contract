@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.5.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.6.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.5.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.6.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -72,6 +72,7 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
 | `repository` | yes | [repository_url](#repository_url) | Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately. |
+| `name_prefix` | no | string, matches `^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`, excludes pattern `[^a-z0-9-]` | Optional prefix for new physical names the platform selects for this project across environments and resource kinds. Omit to use the base name alone. When set, join the prefix and base with a hyphen and validate the complete name for its resource kind. Existing and in-flight bindings keep their recorded names. |
 | `pipelines` | yes | list of [name](#name), distinct items | Pipeline labels granted to this repository. |
 | `resource_grants` | no | map from `"s3-bucket"` to [resource_grant](#resource_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
 | `site` | no | [name](#name) |  |
