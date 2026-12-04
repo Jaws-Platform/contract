@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/Jaws-Platform/contract/compare/v0.3.0...v0.4.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** publish the contract as a go module with full repository urls ([#9](https://github.com/Jaws-Platform/contract/issues/9))
+
+### Features
+
+* **schema:** publish the contract as a go module with full repository urls ([#9](https://github.com/Jaws-Platform/contract/issues/9)) ([736c6f0](https://github.com/Jaws-Platform/contract/commit/736c6f093bf4d7c2247cbe7d214c6bf778d5fcb5))
+
 ## 0.3.0 (2026-12-03)
 
 
