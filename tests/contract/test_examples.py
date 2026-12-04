@@ -12,24 +12,31 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 REGISTRIES = {
-    "accounts": "account", "access": "account_access", "pipelines": "pipeline", "profiles": "profile",
+    "accounts": "account", "organizations": "organization", "identities": "managed_group",
+    "pipelines": "pipeline", "profiles": "profile",
     "sites": "site", "resource_types": "resource_type", "onboarding": "onboarding",
 }
 
 
-def read_fixture(path, block_types):
-    """Normalize the labeled blocks in these literal HCL example files."""
-    with path.open(encoding="utf-8") as source:
-        document = hcl2.load(source)
+def normalize_blocks(document, block_types, location):
+    """Convert supported labeled HCL blocks to schema maps, preserving their parent scope."""
+    children = {"organization": ("access", "ou"), "ou": ("access", "ou"), "account": ("access",)}
     for kind in document.keys() & set(block_types):
         entries = {}
         for block in document[kind]:
             ((label, fields),) = block.items()
             if label in entries:
-                raise ValueError(f"{path}: duplicate {kind} {label}")
+                raise ValueError(f"{location}: duplicate {kind} {label}")
+            if kind in children:
+                normalize_blocks(fields, children[kind], f"{location}/{kind}/{label}")
             entries[label] = fields
         document[kind] = entries
     return document
+
+
+def read_fixture(path, block_types):
+    with path.open(encoding="utf-8") as source:
+        return normalize_blocks(hcl2.load(source), block_types, path)
 
 
 def read_platform(folder):
@@ -74,14 +81,6 @@ def check_grant_references(platform, enrollment):
         for env in grant.get("approval_required_in", []):
             if env not in grant["environments"]:
                 raise ValueError(f"approval_required_in: {env} must be a granted environment")
-
-
-def check_access_accounts(platform):
-    """Resolve account aliases in workforce grants; live OU and identity lookup belongs to Core."""
-    for name, grant in platform.get("account_access", {}).items():
-        account = grant["scope"].get("account")
-        if account is not None and account not in platform.get("account", {}):
-            raise ValueError(f"account_access.{name}.scope.account: unknown account {account!r}")
 
 
 def check_operation_grants(platform):
@@ -157,7 +156,6 @@ class PublicExamples(unittest.TestCase):
         self.platform_schema.validate(hub)
         self.assertIn(hub["tooling_account"], hub["account"])
         self.assertEqual(conflicting_stage_bindings(hub), {})
-        check_access_accounts(hub)
         check_operation_grants(hub)
         for registration in hub["onboarding"].values():
             if "site" in registration:
@@ -181,58 +179,6 @@ class PublicExamples(unittest.TestCase):
                 stages = [{"target": target} for target in targets]
                 hub = dict(self.platform, pipeline={"api-release": dict(pipe, stages=stages)})
                 self.assertEqual(self.platform_schema.is_valid(hub), allowed)
-
-    def test_example_workforce_grants(self):
-        access = self.platform["account_access"]
-        self.assertEqual(access, {
-            "company-audit": {"group": "Cloud Auditors", "permission_set": "read_only",
-                              "scope": {"organization": True}},
-            "research-operators": {"group": "Research Operators", "permission_set": "administrator",
-                                   "scope": {"ou": ["Workloads", "Research"]}},
-            "production-review": {"user": "reviewer@example.org", "permission_set": "read_only",
-                                  "scope": {"account": "production"}},
-        })
-        bad = deepcopy(self.platform)
-        bad["account_access"]["production-review"]["scope"] = {"account": "unregistered"}
-        with self.assertRaisesRegex(ValueError, "production-review.scope.account: unknown account"):
-            check_access_accounts(bad)
-
-    def test_workforce_requires_one_named_principal_and_standard_permission_set(self):
-        fields = {"scope": {"account": "production"}, "permission_set": "read_only"}
-        invalid = [
-            fields, dict(fields, group="Staff", user="dev@example.org"),
-            dict(fields, group="Staff", permission_set="developer"),
-            dict(fields, group="Staff", permission_set="AdministratorAccess"),
-            dict(fields, group="Staff", profile="gpu-small"), dict(fields, group="Staff", policy="*"),
-            {"group": "Staff", "scope": {"account": "production"}},
-            {"group": "Staff", "permission_set": "administrator"},
-        ]
-        for key in ("user", "group"):
-            for value in ("", " ", " Staff", "Staff ", "Staff\nNext", "Ops\x85Staff", "Eng*", "?", ["Staff"]):
-                invalid.append(dict(fields, **{key: value}))
-        for grant in invalid:
-            with self.subTest(grant=grant):
-                self.assertFalse(self.platform_schema.is_valid(
-                    dict(self.platform, account_access={"invalid": grant})))
-
-    def test_workforce_requires_one_exact_scope(self):
-        grant = self.platform["account_access"]["company-audit"]
-        for scope in [
-            {}, {"organization": False}, {"organization": 1}, {"organization": "true"},
-            {"account": "production", "ou": ["Research"]}, {"organization": True, "account": "production"},
-            {"account": "*"}, {"environment": "prod"}, {"ou": "Workloads/Research"}, {"ou": []},
-            {"ou": [""]}, {"ou": ["Workloads", "  "]}, {"ou": ["*"]}, {"ou": ["Workloads", "R?"]},
-        ]:
-            with self.subTest(scope=scope):
-                bad = dict(grant, scope=scope)
-                self.assertFalse(self.platform_schema.is_valid(dict(self.platform, account_access={"invalid": bad})))
-
-    def test_project_cannot_declare_workforce_access(self):
-        project = read_fixture(EXAMPLES / "rejected/account-access.hcl", ["account_access"])
-        errors = list(self.project_schema.iter_errors(project))
-        self.assertEqual(len(errors), 1)
-        self.assertEqual(errors[0].validator, "additionalProperties")
-        self.assertIn("account_access", errors[0].message)
 
     def test_rejected_cross_project_aliases(self):
         hub = read_fixture(EXAMPLES / "rejected/stage-account-alias.hcl", ["account", "onboarding"])

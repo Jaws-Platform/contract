@@ -13,4 +13,8 @@ account "staging" {
 
 account "production" {
   aws_account_id = "333333333333"
+
+  access "read_only" {
+    users = ["reviewer@example.org"]
+  }
 }

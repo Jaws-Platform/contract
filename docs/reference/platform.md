@@ -10,10 +10,12 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 | --- | --- | --- | --- |
 | `contract_version` | yes | `"0.8.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
-| `registries` | no | list of one of `accounts`, `access`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
+| `registries` | no | list of one of `accounts`, `organizations`, `identities`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
 | `account.<label>.aws_account_id` | yes | string, max length `12`, matches `^[0-9]{12}$` | Twelve-digit identifier of an existing AWS account. |
-| `account_access` | no | map from [name](#name) to [account_access](#account_access) | Optional platform-owner grants for workforce access to registered AWS member accounts through IAM Identity Center. |
+| `account.<label>.access` | no | [access](#access) | Additional workforce grants on this registered member account alone. |
+| `organization` | no | map from [name](#name) to [organization_scope](#organization_scope) | One locally named, verified AWS organization. Grants here cover all its active, registered member accounts. |
+| `managed_group` | no | map from [name](#name) to [managed_group](#managed_group) | Optional groups whose direct membership the platform owner manages in the native IAM Identity Center directory. Other groups can be referenced directly in access blocks. |
 | `profile` | no | map from [name](#name) to [profile](#profile) |  |
 | `pipeline` | no | map from [name](#name) to [pipeline](#pipeline) |  |
 | `resource_type` | no | map from [name](#name) to [resource_type](#resource_type) | Platform offerings keyed by the label a project selects in its resource declaration. |
@@ -28,26 +30,31 @@ string, matches `^[A-Za-z0-9]`, excludes pattern `[^A-Za-z0-9._-]`
 
 Exact directory name or OU path segment. Interior spaces are allowed. Leading or trailing whitespace, control characters and wildcard characters are invalid.
 
-## account_access
-
-Supply exactly one of `group`, `user`.
+## organization_scope
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `group` | no | [exact_access_name](#exact_access_name) | Exact display name of one existing IAM Identity Center group. Supply exactly one of group and user. |
-| `user` | no | [exact_access_name](#exact_access_name) | Exact user name of one existing IAM Identity Center user. Supply exactly one of group and user. |
-| `permission_set` | yes | one of `administrator`, `read_only` | Standard AWS account permission set to assign to the selected principal. |
-| `scope` | yes | [access_scope](#access_scope) | Exactly one target selector. Only registered, verified member accounts are eligible. |
+| `accounts` | no | list of [name](#name), distinct items | Registered aliases expected immediately below this node. Each physical account has at most one declared placement. Core verifies placement against AWS. |
+| `access` | no | [access](#access) | Permission sets inherited by eligible accounts in this scope and its descendants. |
+| `ou` | no | map from [exact_access_name](#exact_access_name) to [organization_scope](#organization_scope) | Child OUs keyed by exact AWS name under this parent. |
 
-## access_scope
+## access
 
-Supply exactly one of the listed fields.
+Nest an administrator or read_only block once per permission set in each scope. Supply groups, users, or both. Direct and inherited grants add together.
+
+## access_grantees
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `organization` | no | `true` | Select all registered member accounts verified in the platform's AWS organization. |
-| `ou` | no | list of [exact_access_name](#exact_access_name), min items `1` | Select registered member accounts verified under this OU, including its descendants. Supply exact OU names in order from the root. |
-| `account` | no | [name](#name) | Select one existing account alias from the platform account registry. The authority must verify it is a member account. |
+| `groups` | no | list of [exact_access_name](#exact_access_name), min items `1`, distinct items | Exact IAM Identity Center group display names, including groups declared in identities.hcl. |
+| `users` | no | list of [exact_access_name](#exact_access_name), min items `1`, distinct items | Exact IAM Identity Center usernames for direct grants. |
+
+## managed_group
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `display_name` | yes | [exact_access_name](#exact_access_name) | Unique directory display name used in access blocks. Creating or adopting a native group requires owner review. |
+| `members` | yes | list of [exact_access_name](#exact_access_name), distinct items | Desired direct members by exact existing username. An explicit empty list proposes removing every member of this owned group. |
 
 ## repository_url
 

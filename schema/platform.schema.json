@@ -9,7 +9,7 @@
     "registries": {
       "type": "array",
       "uniqueItems": true,
-      "items": {"enum": ["accounts", "access", "pipelines", "profiles", "sites", "onboarding", "resource_types"]},
+      "items": {"enum": ["accounts", "organizations", "identities", "pipelines", "profiles", "sites", "onboarding", "resource_types"]},
       "description": "Each name loads the matching registries/<name>.hcl file from the platform checkout."
     },
     "account": {
@@ -18,15 +18,26 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "properties": {"aws_account_id": {"description": "Twelve-digit identifier of an existing AWS account.", "type": "string", "pattern": "^[0-9]{12}$", "maxLength": 12}},
+        "properties": {
+          "aws_account_id": {"description": "Twelve-digit identifier of an existing AWS account.", "type": "string", "pattern": "^[0-9]{12}$", "maxLength": 12},
+          "access": {"description": "Additional workforce grants on this registered member account alone.", "$ref": "#/$defs/access"}
+        },
         "required": ["aws_account_id"]
       }
     },
-    "account_access": {
-      "description": "Optional platform-owner grants for workforce access to registered AWS member accounts through IAM Identity Center.",
+    "organization": {
+      "description": "One locally named, verified AWS organization. Grants here cover all its active, registered member accounts.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/organization_scope"}
+    },
+    "managed_group": {
+      "description": "Optional groups whose direct membership the platform owner manages in the native IAM Identity Center directory. Other groups can be referenced directly in access blocks.",
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/name"},
-      "additionalProperties": {"$ref": "#/$defs/account_access"}
+      "additionalProperties": {"$ref": "#/$defs/managed_group"}
     },
     "profile": {
       "type": "object",
@@ -64,28 +75,39 @@
       "not": {"pattern": "^\\s|\\s$|[\\u0000-\\u001F\\u007F-\\u009F*?]"},
       "description": "Exact directory name or OU path segment. Interior spaces are allowed. Leading or trailing whitespace, control characters and wildcard characters are invalid."
     },
-    "account_access": {
+    "organization_scope": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "group": {"description": "Exact display name of one existing IAM Identity Center group. Supply exactly one of group and user.", "$ref": "#/$defs/exact_access_name"},
-        "user": {"description": "Exact user name of one existing IAM Identity Center user. Supply exactly one of group and user.", "$ref": "#/$defs/exact_access_name"},
-        "permission_set": {"description": "Standard AWS account permission set to assign to the selected principal.", "enum": ["administrator", "read_only"]},
-        "scope": {"description": "Exactly one target selector. Only registered, verified member accounts are eligible.", "$ref": "#/$defs/access_scope"}
-      },
-      "required": ["permission_set", "scope"],
-      "oneOf": [{"required": ["group"]}, {"required": ["user"]}]
+        "accounts": {"description": "Registered aliases expected immediately below this node. Each physical account has at most one declared placement. Core verifies placement against AWS.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "access": {"description": "Permission sets inherited by eligible accounts in this scope and its descendants.", "$ref": "#/$defs/access"},
+        "ou": {"description": "Child OUs keyed by exact AWS name under this parent.", "type": "object", "propertyNames": {"$ref": "#/$defs/exact_access_name"}, "additionalProperties": {"$ref": "#/$defs/organization_scope"}}
+      }
     },
-    "access_scope": {
+    "access": {
+      "description": "Nest an administrator or read_only block once per permission set in each scope. Supply groups, users, or both. Direct and inherited grants add together.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"enum": ["administrator", "read_only"]},
+      "additionalProperties": {"$ref": "#/$defs/access_grantees"}
+    },
+    "access_grantees": {
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
-      "maxProperties": 1,
       "properties": {
-        "organization": {"description": "Select all registered member accounts verified in the platform's AWS organization.", "const": true},
-        "ou": {"description": "Select registered member accounts verified under this OU, including its descendants. Supply exact OU names in order from the root.", "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/exact_access_name"}},
-        "account": {"description": "Select one existing account alias from the platform account registry. The authority must verify it is a member account.", "$ref": "#/$defs/name"}
+        "groups": {"description": "Exact IAM Identity Center group display names, including groups declared in identities.hcl.", "type": "array", "items": {"$ref": "#/$defs/exact_access_name"}, "minItems": 1, "uniqueItems": true},
+        "users": {"description": "Exact IAM Identity Center usernames for direct grants.", "type": "array", "items": {"$ref": "#/$defs/exact_access_name"}, "minItems": 1, "uniqueItems": true}
       }
+    },
+    "managed_group": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"description": "Unique directory display name used in access blocks. Creating or adopting a native group requires owner review.", "$ref": "#/$defs/exact_access_name"},
+        "members": {"description": "Desired direct members by exact existing username. An explicit empty list proposes removing every member of this owned group.", "type": "array", "items": {"$ref": "#/$defs/exact_access_name"}, "uniqueItems": true}
+      },
+      "required": ["display_name", "members"]
     },
     "repository_url": {
       "type": "string",

@@ -203,8 +203,11 @@ class UpgradeFromV070(ReleasedFixtures):
         upgraded = dict(self.previous_platform, contract_version=self.version)
         self.platform_schema.validate(upgraded)
         current = deepcopy(self.current_platform)
-        del current["account_access"]
-        current["registries"].remove("access")
+        for kind in ("organization", "managed_group"):
+            del current[kind]
+        for registry in ("organizations", "identities"):
+            current["registries"].remove(registry)
+        del current["account"]["production"]["access"]
         self.assertEqual(upgraded, current)
         for path in (self.previous_examples / "projects").glob("*.hcl"):
             with self.subTest(project=path.stem):
@@ -214,12 +217,16 @@ class UpgradeFromV070(ReleasedFixtures):
                 self.project_schema.validate(new)
                 self.assertEqual(new, dict(old, contract_version=self.version))
 
-    def test_old_reader_rejects_access_registry_and_inline_grant_at_old_version(self):
-        for change, field in [
-            ({"registries": [*self.previous_platform["registries"], "access"]}, "access"),
-            ({"account_access": self.current_platform["account_access"]}, "account_access"),
-        ]:
+    def test_old_reader_rejects_nested_access_and_rosters_at_old_version(self):
+        for registry in ("organizations", "identities"):
+            with self.subTest(registry=registry):
+                hub = deepcopy(self.previous_platform)
+                hub["registries"].append(registry)
+                self.assertFalse(self.old_platform_schema.is_valid(hub))
+        for field, expected in (("account", "access"), ("organization", "organization"),
+                                ("managed_group", "managed_group")):
             with self.subTest(field=field):
-                errors = list(self.old_platform_schema.iter_errors(dict(self.previous_platform, **change)))
+                hub = dict(self.previous_platform, **{field: self.current_platform[field]})
+                errors = list(self.old_platform_schema.iter_errors(hub))
                 self.assertEqual(len(errors), 1)
-                self.assertIn(field, errors[0].message)
+                self.assertIn(expected, errors[0].message)

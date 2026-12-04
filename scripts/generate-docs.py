@@ -86,17 +86,8 @@ def reference(kind):
              "containing object. The platform and project guides explain the checks that span declarations.", ""]
     for title, node in [("Top-level fields", schema), *schema["$defs"].items()]:
         lines.extend([f"## {title}", ""])
-        variants = node.get("oneOf", [node])
-        if "properties" in node and "oneOf" in node and all(
-            set(variant) == {"required"} and len(variant["required"]) == 1 for variant in variants
-        ):
-            choices_text = choices(variant["required"][0] for variant in variants)
-            lines.extend([f"Supply exactly one of {choices_text}.", ""])
-            variants = [node]
-        if node.get("minProperties") == node.get("maxProperties") == 1:
-            lines.extend(["Supply exactly one of the listed fields.", ""])
-        for variant in variants:
-            if variant is not node:
+        for variant in node.get("oneOf", [node]):
+            if "oneOf" in node:
                 lines.extend(["Choose this form for " + choices(variant["required"]) + ".", ""])
             rows = list(fields(variant))
             if rows:
