@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.4.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.5.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,13 +8,14 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.4.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.5.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
-| `registries` | no | list of one of `accounts`, `pipelines`, `profiles`, `sites`, `onboarding`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
+| `registries` | no | list of one of `accounts`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
 | `account.<label>.aws_account_id` | yes | string, max length `12`, matches `^[0-9]{12}$` | Twelve-digit identifier of an existing AWS account. |
 | `profile` | no | map from [name](#name) to [profile](#profile) |  |
 | `pipeline` | no | map from [name](#name) to [pipeline](#pipeline) |  |
+| `resource_type` | no | map from [name](#name) to [resource_type](#resource_type) | Platform offerings keyed by the label a project selects in its resource declaration. |
 | `onboarding` | yes | map from [name](#name) to [onboarding](#onboarding) |  |
 | `site` | no | map from [name](#name) to [site](#site) |  |
 
@@ -47,14 +48,34 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `mounts.<label>.source` | yes | string, min length `1` | Identifier of the mounted document source. |
 | `mounts.<label>.read_prefixes` | yes | list of string, min length `1`, distinct items | Prefixes the site may read from this source. |
 
+## resource_type
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `kind` | yes | `"s3-bucket"` | Built-in resource kind used for grants and shared quota accounting. |
+| `visibility` | yes | `"private"` | The bucket must remain private. |
+| `versioning` | no | `true` | Object versioning is enabled, including when the field is omitted. |
+| `on_removal` | yes | `"retain"` | Removing the declaration retains the managed bucket, its object versions and its occupied slot. |
+
+## resource_grant
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `resource_types` | yes | list of [name](#name), min items `1`, distinct items | Offering labels that must resolve to the kind named by the grant. |
+| `environments` | yes | list of [name](#name), min items `1`, distinct items | Environment labels on this enrollment that map to registered accounts. |
+| `max_per_project` | yes | integer, minimum `0` | One ceiling for this project and kind across all offerings and environments. Each in-flight, ready or retained bucket occupies one slot. Zero pauses creation. |
+| `allowed_names` | no | list of [name](#name), min items `1`, distinct items | Exact, case-sensitive logical resource labels. Omission delegates the choice of any valid label. Listing a name reserves no capacity. |
+| `approval_required_in` | no | list of [name](#name), distinct items | Granted environments that require protected approval of the reviewed plan before reserving capacity or making changes. Omission requires no additional approval. |
+
 ## onboarding
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
 | `repository` | yes | [repository_url](#repository_url) | Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately. |
 | `pipelines` | yes | list of [name](#name), distinct items | Pipeline labels granted to this repository. |
+| `resource_grants` | no | map from `"s3-bucket"` to [resource_grant](#resource_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
 | `site` | no | [name](#name) |  |
-| `environments` | no | map from [name](#name) to [name](#name) | Maps stage targets to registered account aliases. |
+| `environments` | no | map from [name](#name) to [name](#name) | Maps environment labels used by pipeline stages and resource grants to registered account aliases. |
 | `image_sources` | no | list of [name](#name), distinct items | Image sources permitted for this project. |
 
 ## pipeline

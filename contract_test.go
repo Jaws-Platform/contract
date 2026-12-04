@@ -16,7 +16,9 @@ func TestSchemas(t *testing.T) {
 
 func TestExamples(t *testing.T) {
 	if err := fstest.TestFS(examples.Files(), "platform/platform.hcl", "platform/registries/onboarding.hcl",
-		"projects/docs.hcl", "rejected/retarget.hcl"); err != nil {
+		"platform/registries/resource_types.hcl", "projects/docs.hcl", "projects/reports.hcl",
+		"rejected/retarget.hcl", "rejected/bucket-absent-grant.hcl", "rejected/bucket-environment.hcl",
+		"rejected/bucket-name.hcl", "rejected/bucket-versioning.hcl"); err != nil {
 		t.Fatal(err)
 	}
 }

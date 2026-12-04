@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 REGISTRIES = {
     "accounts": "account", "pipelines": "pipeline", "profiles": "profile",
-    "sites": "site", "onboarding": "onboarding",
+    "sites": "site", "resource_types": "resource_type", "onboarding": "onboarding",
 }
 
 
@@ -31,23 +31,62 @@ def read_fixture(path, block_types):
     return document
 
 
-def validator(kind):
-    schema = json.loads((ROOT / "schema" / f"{kind}.schema.json").read_text())
+def read_platform(folder):
+    platform = read_fixture(folder / "platform.hcl", REGISTRIES.values())
+    for name in platform["registries"]:
+        kind = REGISTRIES[name]
+        fragment = read_fixture(folder / "registries" / f"{name}.hcl", [kind])
+        if set(fragment) != {kind} or kind in platform:
+            raise ValueError(f"Expected a single source of {kind} blocks in {name}.hcl")
+        platform.update(fragment)
+    return platform
+
+
+def validator(kind, root=ROOT):
+    schema = json.loads((root / "schema" / f"{kind}.schema.json").read_text())
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+
+
+def check_grant_references(platform, enrollment):
+    """Check the grant references that normalized JSON Schema cannot resolve."""
+    for kind, grant in enrollment.get("resource_grants", {}).items():
+        for label in grant["resource_types"]:
+            offering = platform.get("resource_type", {}).get(label)
+            if not offering or offering["kind"] != kind:
+                raise ValueError(f"resource_types: {label} must be a registered {kind} offering")
+        for env in grant["environments"]:
+            account = enrollment.get("environments", {}).get(env)
+            if account not in platform.get("account", {}):
+                raise ValueError(f"environments: {env} must map to a registered account")
+        for env in grant.get("approval_required_in", []):
+            if env not in grant["environments"]:
+                raise ValueError(f"approval_required_in: {env} must be a granted environment")
+
+
+def resource_denial(platform, enrollment, name, resource):
+    """Return the static grant field denying a new request, before live apply checks."""
+    offering = platform.get("resource_type", {}).get(resource["uses"])
+    if offering is None:
+        return "uses"
+    grant = enrollment.get("resource_grants", {}).get(offering["kind"])
+    if grant is None:
+        return "resource_grants"
+    if resource["uses"] not in grant["resource_types"]:
+        return "resource_types"
+    if resource["environment"] not in grant["environments"]:
+        return "environments"
+    if "allowed_names" in grant and name not in grant["allowed_names"]:
+        return "allowed_names"
+    if grant["max_per_project"] == 0:
+        return "max_per_project"
+    return None
 
 
 class PublicExamples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        folder = EXAMPLES / "platform"
-        cls.platform = read_fixture(folder / "platform.hcl", REGISTRIES.values())
-        for name in cls.platform["registries"]:
-            kind = REGISTRIES[name]
-            fragment = read_fixture(folder / "registries" / f"{name}.hcl", [kind])
-            if set(fragment) != {kind} or kind in cls.platform:
-                raise ValueError(f"Expected a single source of {kind} blocks in {name}.hcl")
-            cls.platform.update(fragment)
+        cls.platform = read_platform(EXAMPLES / "platform")
         cls.platform_schema = validator("platform")
         cls.project_schema = validator("project")
 
@@ -61,15 +100,16 @@ class PublicExamples(unittest.TestCase):
                 self.assertIn(registration["site"], hub["site"])
             accounts = registration.get("environments", {}).values()
             self.assertLessEqual(set(accounts), hub["account"].keys())
+            check_grant_references(hub, registration)
         for pipeline in hub["pipeline"].values():
             self.assertLessEqual(set(pipeline.get("allowed_profiles", [])), hub["profile"].keys())
 
-    def test_onboarded_projects_match_their_pipelines(self):
+    def test_onboarded_projects_match_their_grants(self):
         projects = sorted((EXAMPLES / "projects").glob("*.hcl"))
         self.assertEqual({path.stem for path in projects}, self.platform["onboarding"].keys())
         for path in projects:
             with self.subTest(project=path.stem):
-                project = read_fixture(path, ["deployment", "job"])
+                project = read_fixture(path, ["deployment", "job", "resource"])
                 self.project_schema.validate(project)
                 self.assertEqual(project["project"], path.stem)
                 entry = self.platform["onboarding"][path.stem]
@@ -80,6 +120,140 @@ class PublicExamples(unittest.TestCase):
                         self.assertEqual(set(op["inputs"]), set(pipeline["project_inputs"]))
                         if "profile" in op["inputs"]:
                             self.assertIn(op["inputs"]["profile"], pipeline["allowed_profiles"])
+                for name, resource in project.get("resource", {}).items():
+                    self.assertIsNone(resource_denial(self.platform, entry, name, resource))
+
+    def test_storage_only_project_selects_approved_offering(self):
+        project = read_fixture(EXAMPLES / "projects/reports.hcl", ["resource"])
+        self.assertEqual(set(project), {"contract_version", "project", "resource"})
+        enrollment = self.platform["onboarding"][project["project"]]
+        self.assertEqual(enrollment["pipelines"], [])
+        grant = enrollment["resource_grants"]["s3-bucket"]
+        resource = project["resource"]["results"]
+        self.assertIsNone(resource_denial(self.platform, enrollment, "results", resource))
+        self.assertIn(resource["environment"], grant["approval_required_in"])
+        self.assertIn("dev", grant["environments"])
+        self.assertNotIn("dev", grant["approval_required_in"])
+
+    def test_rejected_bucket_requests(self):
+        for fixture, field in [
+            ("absent-grant", "resource_grants"), ("environment", "environments"),
+            ("name", "allowed_names"),
+        ]:
+            with self.subTest(fixture=fixture):
+                project = read_fixture(EXAMPLES / "rejected" / f"bucket-{fixture}.hcl", ["resource"])
+                self.project_schema.validate(project)
+                enrollment = self.platform["onboarding"][project["project"]]
+                ((name, resource),) = project["resource"].items()
+                self.assertEqual(resource_denial(self.platform, enrollment, name, resource), field)
+
+    def test_resource_schema_requires_only_the_delegated_fields(self):
+        project = read_fixture(EXAMPLES / "rejected/bucket-versioning.hcl", ["resource"])
+        self.assertFalse(self.project_schema.is_valid(project))
+        resource = project["resource"]["results"]
+        self.assertIs(resource.pop("versioning"), True)
+        self.project_schema.validate(project)
+        for field in ["uses", "environment"]:
+            with self.subTest(missing=field):
+                value = resource.pop(field)
+                self.assertFalse(self.project_schema.is_valid(project))
+                resource[field] = value
+        for field, value in [
+            ("versioning", True), ("versioning", False), ("bucket", "custom-name"),
+            ("approval", True), ("on_removal", "retain"), ("inputs", {}),
+        ]:
+            with self.subTest(undelegated=field, value=value):
+                resource[field] = value
+                self.assertFalse(self.project_schema.is_valid(project))
+                del resource[field]
+        project["resource"] = {"*": resource}
+        self.assertFalse(self.project_schema.is_valid(project))
+
+    def test_fixed_offering_settings(self):
+        offering = self.platform["resource_type"]["private-bucket"]
+        hub = {"contract_version": self.platform["contract_version"], "onboarding": {}}
+        settings = self.platform_schema.schema["$defs"]["resource_type"]["properties"]
+        self.assertIs(settings["versioning"]["default"], True)
+        for updates, valid in [
+            ({}, True), ({"versioning": True}, True), ({"versioning": False}, False),
+            ({"visibility": "public"}, False), ({"on_removal": "delete"}, False),
+            ({"kind": "unknown"}, False), ({"provider": "project-choice"}, False),
+        ]:
+            with self.subTest(updates=updates):
+                hub["resource_type"] = {"private-bucket": {**offering, **updates}}
+                self.assertEqual(self.platform_schema.is_valid(hub), valid)
+        for field in ["kind", "visibility", "on_removal"]:
+            with self.subTest(missing=field):
+                incomplete = dict(offering)
+                del incomplete[field]
+                hub["resource_type"] = {"private-bucket": incomplete}
+                self.assertFalse(self.platform_schema.is_valid(hub))
+
+    def test_bucket_grant_shape(self):
+        enrollment = self.platform["onboarding"]["reports"]
+        grant = enrollment["resource_grants"]["s3-bucket"]
+
+        def accepts(grants):
+            hub = {
+                "contract_version": self.platform["contract_version"],
+                "onboarding": {"reports": {**enrollment, "resource_grants": grants}},
+            }
+            return self.platform_schema.is_valid(hub)
+
+        self.assertFalse(accepts({"private-bucket": grant}))
+        required = {"resource_types", "environments", "max_per_project"}
+        self.assertTrue(accepts({"s3-bucket": {k: grant[k] for k in required}}))
+        for field in required:
+            with self.subTest(missing=field):
+                self.assertFalse(accepts({"s3-bucket": {k: v for k, v in grant.items() if k != field}}))
+        for field, values in {
+            "resource_types": [[], ["a", "a"], ["*"]],
+            "environments": [[], ["dev", "dev"], ["*"]],
+            "allowed_names": [[], ["results", "results"], ["results*"]],
+            "approval_required_in": [["*"]],
+            "max_per_project": [-1, 1.5, True, "2"],
+            "unsupported_restriction": [True],
+        }.items():
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    self.assertFalse(accepts({"s3-bucket": {**grant, field: value}}))
+        paused = {**grant, "max_per_project": 0, "approval_required_in": []}
+        self.assertTrue(accepts({"s3-bucket": paused}))
+
+    def test_unresolved_grant_references(self):
+        enrollment = self.platform["onboarding"]["reports"]
+        grant = enrollment["resource_grants"]["s3-bucket"]
+        for field, value in [
+            ("resource_types", ["missing-offering"]), ("environments", ["missing-environment"]),
+            ("approval_required_in", ["stage"]),
+        ]:
+            with self.subTest(field=field):
+                registration = {**enrollment, "resource_grants": {"s3-bucket": {**grant, field: value}}}
+                with self.assertRaisesRegex(ValueError, field):
+                    check_grant_references(self.platform, registration)
+        with self.assertRaisesRegex(ValueError, "environments"):
+            missing = {**enrollment, "environments": {"dev": "missing-account"}}
+            check_grant_references(self.platform, missing)
+
+    def test_offering_aliases_share_the_project_kind_grant(self):
+        enrollment = self.platform["onboarding"]["reports"]
+        grant = enrollment["resource_grants"]["s3-bucket"]
+        offerings = dict(self.platform["resource_type"])
+        offerings["second-bucket"] = offerings["private-bucket"]
+        platform = {**self.platform, "resource_type": offerings}
+        alias = {"uses": "second-bucket", "environment": "dev"}
+        self.assertEqual(resource_denial(platform, enrollment, "results", alias), "resource_types")
+        shared = {**grant, "resource_types": ["private-bucket", "second-bucket"]}
+        del shared["allowed_names"]
+        for limit, denial in [(2, None), (0, "max_per_project")]:
+            grants = {"s3-bucket": {**shared, "max_per_project": limit}}
+            registration = {**enrollment, "resource_grants": grants}
+            check_grant_references(platform, registration)
+            for offering, environment in [("second-bucket", "dev"), ("private-bucket", "prod")]:
+                with self.subTest(offering=offering, environment=environment, limit=limit):
+                    resource = {"uses": offering, "environment": environment}
+                    actual = resource_denial(platform, registration, "team-chosen", resource)
+                    self.assertEqual(actual, denial)
 
     def test_repository_url(self):
         def accepts(repository, **fields):
