@@ -24,5 +24,8 @@ This file restates the repository conventions for coding agents. The human-facin
 
   ```sh
   npm test
+  go vet ./...
+  go test ./...
   .venv/bin/python -m unittest discover -s tests/contract -v
+  python3 scripts/generate-docs.py --check
   ```

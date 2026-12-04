@@ -4,7 +4,7 @@ The platform and project interfaces ship together. Update the relevant schema, e
 
 ## Local development setup
 
-For local development, install Python 3.11 or newer, Node.js 24, [pre-commit](https://pre-commit.com) and the GitHub CLI (`gh`).
+For local development, install Go 1.25 or newer, Python 3.11 or newer, Node.js 24, [pre-commit](https://pre-commit.com) and the GitHub CLI (`gh`).
 
 ```sh
 git clone https://github.com/Jaws-Platform/contract.git
@@ -19,9 +19,12 @@ Run the CI checks locally before opening a pull request:
 
 ```sh
 npm test
+go vet ./...
+go test ./...
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m unittest discover -s tests/contract -v
+python3 scripts/generate-docs.py --check
 ```
 
 ## Contract documentation
@@ -73,7 +76,7 @@ CI runs these jobs on every pull request, and all of them are required on `main`
 | `commitlint` | Every commit in the range `base..head`, so rebase-merged commits are all checked |
 | `pr-title` | The title, through the same commitlint config as a commit |
 | `commitlint-rules` | Unit tests for the local rules, the scopes table, the fixture messages, and the check that every action is pinned to a commit SHA |
-| `contract-examples` | Validate the schemas, public examples and rejection fixture |
+| `contract-examples` | Validate the schemas, public examples, rejection fixture and generated Markdown. Vet and test the Go packages that embed the schemas and examples. |
 
 `pr-title` runs in its own workflow, `pr-title.yml`, the only one that runs when a pull request is edited, so an edit re-runs it alone. `ci.yml` runs the other checks, and never on `edited`.
 

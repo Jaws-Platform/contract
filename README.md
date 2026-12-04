@@ -56,4 +56,22 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 
 The two JSON Schemas describe normalized HCL. A one-label block becomes a map entry keyed by its label. Field names and identifiers are case-sensitive. Declarations use literal strings, integers, booleans, lists and objects. Readers reject duplicate definitions, unsupported versions, interpolations and computed expressions. [Platform schema](schema/platform.schema.json) · [Project schema](schema/project.schema.json)
 
+Go consumers pin `github.com/Jaws-Platform/contract` in their `go.mod`. The module embeds the two schema files at build time. Read either one by filename from `contract.Schemas()`.
+
+```go
+package validator
+
+import (
+	"io/fs"
+
+	"github.com/Jaws-Platform/contract"
+)
+
+func platformSchema() ([]byte, error) {
+	return fs.ReadFile(contract.Schemas(), "platform.schema.json")
+}
+```
+
+The project schema is available as `project.schema.json` in the same filesystem. Tools and tests can import `github.com/Jaws-Platform/contract/examples` separately and read tested HCL such as `projects/docs.hcl` from `examples.Files()`. Other languages can read the JSON files directly from `schema/` in the chosen contract revision.
+
 After decoding, an executor checks the trusted caller's repository binding, pipeline grants, operation kind and delegated inputs. It enforces platform policy and checks its own workload support before starting work. Schema validation alone cannot authorize a deployment. `contract_version` identifies the interface version. The customer's platform policy has a separate revision. [Conformance checks and contributor setup](CONTRIBUTING.md)
