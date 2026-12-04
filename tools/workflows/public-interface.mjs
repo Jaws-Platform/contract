@@ -1,10 +1,18 @@
 import { readFileSync } from "node:fs";
 import { marked } from "marked";
 
+function visibleText(token) {
+  if (token.type === "html") return token.text.replace(/<!--[\s\S]*?(?:-->|$)|<[^>]*>/g, "");
+  if (token.type === "list") return token.items.map(visibleText).join("\n");
+  if (token.type === "table") return [...token.header, ...token.rows.flat()].map(visibleText).join(" ");
+  if (token.tokens) return token.tokens.map(visibleText).join("");
+  return token.text ?? "";
+}
+
 // A heading inside an HCL example or a quoted review is not part of the PR outline.
 function section(tokens, depth, title) {
   const start = tokens.findIndex(token =>
-    token.type === "heading" && token.depth === depth && token.text === title);
+    token.type === "heading" && token.depth === depth && visibleText(token) === title);
   if (start === -1) return [];
   const content = tokens.slice(start + 1);
   const end = content.findIndex(token => token.type === "heading" && token.depth <= depth);
@@ -12,9 +20,7 @@ function section(tokens, depth, title) {
 }
 
 function answerText(tokens) {
-  return tokens.filter(token => token.type !== "heading").map(token =>
-    token.type === "code" ? token.text : token.raw.replace(/<!--[\s\S]*?(?:-->|$)/g, "")
-  ).join("\n").trim();
+  return tokens.filter(token => token.type !== "heading").map(visibleText).join("\n").trim();
 }
 
 function hasAnswer(text) {
@@ -27,7 +33,7 @@ export function checkPublicInterface(body) {
   const noChange = "No public interface change.";
   const text = answerText(review);
   if (text.startsWith(noChange)) {
-    if (review.some(token => token.type === "heading" && headings.includes(token.text))) {
+    if (review.some(token => token.type === "heading" && headings.includes(visibleText(token)))) {
       return "Choose one form: a before-and-after comparison or the no-change statement and its reason.";
     }
     if (!hasAnswer(text.slice(noChange.length).trim())) {

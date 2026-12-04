@@ -43,6 +43,8 @@ test("requires content in each comparison subsection", () => {
     comparison(before, "<!-- describe observable behavior here -->", impact),
     comparison(before, "n/a", impact),
     comparison(before, after, "#### Migration"),
+    comparison("**TODO**", after, impact),
+    comparison(before, "- _n/a_", impact),
     `### Before\n\n${before}\n\n### After\n\n${after}`,
   ]) {
     expectProblem(section(body));
@@ -52,6 +54,7 @@ test("requires content in each comparison subsection", () => {
 test("accepts the exact unchanged sentence with a reason", () => {
   assert.equal(checkPublicInterface(section(`${unchanged} ${reason}`)), null);
   assert.equal(checkPublicInterface(section(`${unchanged}\n\n${reason}`)), null);
+  assert.equal(checkPublicInterface(section(`**${unchanged}** ${reason}`)), null);
 });
 
 test("requires the unchanged sentence and a visible reason in the same section", () => {
