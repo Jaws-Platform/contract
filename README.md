@@ -6,13 +6,14 @@
 [![CI](https://github.com/Jaws-Platform/contract/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/Jaws-Platform/contract/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Jaws-Platform/contract/blob/main/LICENSE)
 
-The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage.
+The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage. The candidate 0.8.0 platform interface also lets the owner declare which people and groups may sign in to AWS accounts. Workforce assignment in AWS requires a future owner-operated executor.
 
 ## Documentation
 
 | Author | Guide | Generated field reference |
 | --- | --- | --- |
 | Platform owner | [Register accounts and grant named operations and resources](docs/platform.md) | [Platform fields, grants and workload requirements](docs/reference/platform.md) |
+| Workforce access administrator | [Grant workforce access by organization, OU or account](docs/platform.md#grant-workforce-access-to-aws-accounts) | [Account access fields](docs/reference/platform.md#account_access) |
 | Project team | [Request a bucket, publish a site, train a model and release a service](docs/project.md) | [Project resources and operation inputs](docs/reference/project.md) |
 
 ## Start with a site publication
@@ -20,7 +21,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and exact files the publisher owns. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.7.0"
+contract_version = "0.8.0"
 project          = "docs"
 
 deployment "publish" {
@@ -40,6 +41,7 @@ The platform binds `docs.deployments.publish` to the `public-site` pipeline. The
 | [Sites](examples/platform/registries/sites.hcl) | Each `site` defines its URL and exact publisher-owned files. A private site also specifies its audience. |
 | [Compute profiles](examples/platform/registries/profiles.hcl) | Each `profile` fixes an instance type, purchase option and runtime limit. The example trainer selects `gpu-small` through a delegated input. |
 | [Accounts](examples/platform/registries/accounts.hcl) | Each `account` gives an existing AWS account a local alias for tooling or an environment. The examples use fictional IDs. |
+| [Workforce access](examples/platform/registries/access.hcl) | Each `account_access` grant selects one existing directory user or group, one standard permission set, and an organization, OU subtree or registered account. |
 
 The platform entry file loads each named registry from `registries/<name>.hcl` relative to itself. Each file contains only its registry's block kind. A small platform can declare a kind inline if it omits that registry from the list. Labels resolve across the complete platform. A project file declares its own resources and operations. [Platform entry file](examples/platform/platform.hcl)
 
@@ -51,6 +53,12 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
+
+## Upgrade from 0.7.0
+
+For the candidate 0.8.0 contract, update the platform and project version fields together. The `access` registry is optional. A project only changes its version field. Its named operations, bucket grants and identities keep their existing meaning. The schema describes desired workforce access. Applying assignments requires separate owner authorization and an executor that supports this capability.
+
+Keep any existing access manager authoritative while reviewing an adoption. Compare directory identities, physical accounts, permission-set ARNs, effective policies, session lengths and existing assignments before ownership changes. Preserve management-account access and independent recovery. [Scope and adoption rules](docs/platform.md#grant-workforce-access-to-aws-accounts)
 
 ## Upgrade from 0.6.0
 

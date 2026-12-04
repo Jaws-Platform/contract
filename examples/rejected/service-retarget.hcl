@@ -1,4 +1,4 @@
-contract_version = "0.7.0"
+contract_version = "0.8.0"
 project          = "forecast"
 
 # The status deployment accepts no target override from the project.

@@ -1,3 +1,3 @@
-contract_version = "0.7.0"
+contract_version = "0.8.0"
 tooling_account  = "tooling"
-registries       = ["accounts", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
+registries       = ["accounts", "access", "pipelines", "profiles", "sites", "resource_types", "onboarding"]

@@ -8,11 +8,54 @@ Start with the platform entry file in your protected platform repository. Each r
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.7.0"
+contract_version = "0.8.0"
 tooling_account  = "tooling"
-registries       = ["accounts", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
+registries       = ["accounts", "access", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
 ```
 <!-- end example -->
+
+## Grant workforce access to AWS accounts
+
+The candidate platform interface describes which people can sign in to AWS accounts through IAM Identity Center. Listing the optional `access` registry loads `registries/access.hcl`. Owners can instead place `account_access` blocks inline in the platform entry file. Resolving grants against AWS and applying assignments are planned owner-operated capabilities.
+
+<!-- example: platform/registries/access.hcl -->
+```hcl
+# All names are fictional. Scopes include only registered member accounts.
+account_access "company-audit" {
+  group          = "Cloud Auditors"
+  permission_set = "read_only"
+  scope          = { organization = true }
+}
+
+account_access "research-operators" {
+  group          = "Research Operators"
+  permission_set = "administrator"
+  scope          = { ou = ["Workloads", "Research"] }
+}
+
+account_access "production-review" {
+  user           = "reviewer@example.org"
+  permission_set = "read_only"
+  scope          = { account = "production" }
+}
+```
+<!-- end example -->
+
+Each block selects exactly one existing Identity Center principal by its exact directory username (`user`) or group display name (`group`). A username may resemble an email address. Keep identity creation and group membership with the directory owner. During planning, resolve names to stable principal IDs in the configured identity store. An absent or ambiguous principal, or a name now bound to a different ID, requires owner review.
+
+| Target in the example | Effective grant |
+| --- | --- |
+| `organization = true` | Cloud Auditors can select read-only access on every verified, enrolled, active member account in this AWS organization. |
+| `ou = ["Workloads", "Research"]` | Research Operators can select administrator access on eligible accounts directly in Research or in any of its descendant OUs. The ordered path starts beneath the organization root. |
+| `account = "production"` | The named reviewer can select read-only access on the one registered account with this alias. |
+
+The first executor targets member accounts. It must exclude the management account from organization-wide and OU grants and reject a direct grant to it. Keep management-account assignments and break-glass recovery under their existing owner. Preview which accounts gain or lose access after a new enrollment or an OU move. Recheck the verified organization hierarchy before applying that plan.
+
+The initial permission sets are `administrator` (AWS `AdministratorAccess`) and `read_only` (AWS `ReadOnlyAccess` plus explicit denies for `secretsmanager:GetSecretValue` and `kms:Decrypt`). A compute `profile` still selects workload capacity. An AWS CLI profile can refer to an assignment when a person signs in.
+
+Grants add together. A person may select both permission sets if their grants permit them. A narrower grant cannot diminish a broader one. If multiple grants produce the same account, principal and permission-set assignment, record the contributing grants and reconcile the assignment once. Removing a declaration can remove its managed assignment only after its final supporting grant is gone. Preserve unrelated assignments, users, groups and credentials. Review existing permission-set policies, session durations and assignments before adopting them, especially where an existing owner also controls recovery access.
+
+The future trusted executor must recheck principal identity, scope, policy revision and approval before applying a reviewed change. Show the reason for each addition or removal and verify that AWS completed the intended assignments. Existing role sessions can run until expiration after an assignment is removed. A project cannot declare workforce access. Project CI, Beacon and project workers have no authority to change these grants.
 
 ## Identify each project's repository
 

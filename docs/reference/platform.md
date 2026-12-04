@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.7.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.8.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,11 +8,12 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.7.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.8.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
-| `registries` | no | list of one of `accounts`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
+| `registries` | no | list of one of `accounts`, `access`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
 | `account.<label>.aws_account_id` | yes | string, max length `12`, matches `^[0-9]{12}$` | Twelve-digit identifier of an existing AWS account. |
+| `account_access` | no | map from [name](#name) to [account_access](#account_access) | Optional platform-owner grants for workforce access to registered AWS member accounts through IAM Identity Center. |
 | `profile` | no | map from [name](#name) to [profile](#profile) |  |
 | `pipeline` | no | map from [name](#name) to [pipeline](#pipeline) |  |
 | `resource_type` | no | map from [name](#name) to [resource_type](#resource_type) | Platform offerings keyed by the label a project selects in its resource declaration. |
@@ -22,6 +23,31 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 ## name
 
 string, matches `^[A-Za-z0-9]`, excludes pattern `[^A-Za-z0-9._-]`
+
+## exact_access_name
+
+Exact directory name or OU path segment. Interior spaces are allowed. Leading or trailing whitespace, control characters and wildcard characters are invalid.
+
+## account_access
+
+Supply exactly one of `group`, `user`.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `group` | no | [exact_access_name](#exact_access_name) | Exact display name of one existing IAM Identity Center group. Supply exactly one of group and user. |
+| `user` | no | [exact_access_name](#exact_access_name) | Exact user name of one existing IAM Identity Center user. Supply exactly one of group and user. |
+| `permission_set` | yes | one of `administrator`, `read_only` | Standard AWS account permission set to assign to the selected principal. |
+| `scope` | yes | [access_scope](#access_scope) | Exactly one target selector. Only registered, verified member accounts are eligible. |
+
+## access_scope
+
+Supply exactly one of the listed fields.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `organization` | no | `true` | Select all registered member accounts verified in the platform's AWS organization. |
+| `ou` | no | list of [exact_access_name](#exact_access_name), min items `1` | Select registered member accounts verified under this OU, including its descendants. Supply exact OU names in order from the root. |
+| `account` | no | [name](#name) | Select one existing account alias from the platform account registry. The authority must verify it is a member account. |
 
 ## repository_url
 

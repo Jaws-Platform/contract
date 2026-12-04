@@ -1,4 +1,4 @@
-contract_version = "0.7.0"
+contract_version = "0.8.0"
 
 # Different aliases still resolve to the same fictional AWS account.
 account "api-development" {
