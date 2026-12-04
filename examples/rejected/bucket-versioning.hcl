@@ -1,4 +1,4 @@
-contract_version = "0.5.0"
+contract_version = "0.6.0"
 project          = "reports"
 
 # Only the platform may specify versioning, even when the value matches the offering.

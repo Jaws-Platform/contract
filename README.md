@@ -20,7 +20,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and exact files the publisher owns. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.5.0"
+contract_version = "0.6.0"
 project          = "docs"
 
 deployment "publish" {
@@ -36,7 +36,7 @@ Follow `public-site` to its pipeline, then find `docs` in onboarding. It points 
 | Registry | What the platform owner sets |
 | --- | --- |
 | [Pipelines](examples/platform/registries/pipelines.hcl) | Each `pipeline` selects a built-in `workload`, lists delegated `project_inputs` and defines policy such as release gates. |
-| [Onboarding](examples/platform/registries/onboarding.hcl) | Each `onboarding` identifies the project's repository by its full HTTPS URL. It grants pipelines and can grant resource offerings by built-in kind, bind a site, or register image sources and environment accounts. |
+| [Onboarding](examples/platform/registries/onboarding.hcl) | Each `onboarding` identifies the project's repository by its full HTTPS URL. It grants pipelines and can grant resource offerings by built-in kind, bind a site, register image sources and environment accounts, or choose a project-wide resource name prefix. |
 | [Resource types](examples/platform/registries/resource_types.hcl) | Each `resource_type` names an offering. The `private-bucket` offering fixes private visibility, versioning and retention. |
 | [Sites](examples/platform/registries/sites.hcl) | Each `site` defines its URL and exact publisher-owned files. A private site also specifies its audience. |
 | [Compute profiles](examples/platform/registries/profiles.hcl) | Each `profile` fixes an instance type, purchase option and runtime limit. The example trainer selects `gpu-small` through a delegated input. |
@@ -52,6 +52,12 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
+
+## Upgrade from 0.5.0
+
+Upgrade to a consumer supporting 0.6.0, then set `contract_version = "0.6.0"` in both the platform and project files. Registry fragments inherit the platform version. Existing grants and resource declarations carry forward. A 0.5.0 reader rejects `name_prefix` on onboarding even if the document declares the old version.
+
+By default, the next allocation starts from its logical name. Set `name_prefix = "finance"` on one project's onboarding to start new physical names with `finance-` in all its environments. Existing and in-flight bindings retain their recorded physical names and recovery locations. Check that the provisioner and independent recovery role can access those bindings and the newly reviewed destinations and state locations. [Platform naming examples](docs/platform.md#choose-a-project-wide-resource-name-prefix) · [Upgrade conformance](tests/contract/test_upgrade.py)
 
 ## Upgrade from 0.4.0
 
@@ -69,7 +75,7 @@ An older consumer must reject an unsupported version or restriction before any w
 
 The two JSON Schemas describe normalized HCL. A one-label block becomes a map entry keyed by its label. Field names and identifiers are case-sensitive. Declarations use literal strings, integers, booleans, lists and objects. Readers reject duplicate definitions, unsupported versions, interpolations and computed expressions. [Platform schema](schema/platform.schema.json) · [Project schema](schema/project.schema.json)
 
-Go consumers of this contract pin `github.com/Jaws-Platform/contract v0.5.0` in their `go.mod`. The module embeds the two schema files at build time. Read either one by filename from `contract.Schemas()`.
+Go consumers of this contract pin `github.com/Jaws-Platform/contract v0.6.0` in their `go.mod`. The module embeds the two schema files at build time. Read either one by filename from `contract.Schemas()`.
 
 ```go
 package validator

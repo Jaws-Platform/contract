@@ -135,6 +135,44 @@ class PublicExamples(unittest.TestCase):
         self.assertIn("dev", grant["environments"])
         self.assertNotIn("dev", grant["approval_required_in"])
 
+    def test_project_naming_examples_share_a_logical_declaration(self):
+        declarations = []
+        for project, prefix in [("reports", None), ("cost-reports", "finance")]:
+            with self.subTest(project=project):
+                enrollment = self.platform["onboarding"][project]
+                self.assertEqual(enrollment.get("name_prefix"), prefix)
+                document = read_fixture(EXAMPLES / "projects" / f"{project}.hcl", ["resource"])
+                self.project_schema.validate(document)
+                resource = document["resource"]["results"]
+                declarations.append(resource)
+                for env in ("dev", "prod"):
+                    self.assertIsNone(resource_denial(self.platform, enrollment, "results",
+                                                      dict(resource, environment=env)))
+        self.assertEqual(declarations[0], declarations[1])
+
+    def test_name_prefix_is_one_optional_literal_on_onboarding(self):
+        platform = self.platform
+        enrollment = platform["onboarding"]["reports"]
+
+        def accepts(fields):
+            return self.platform_schema.is_valid(dict(platform, onboarding={"reports": fields}))
+
+        self.assertTrue(accepts(enrollment))
+        for prefix in ("a", "0", "finance", "team-42"):
+            with self.subTest(valid=prefix):
+                self.assertTrue(accepts(dict(enrollment, name_prefix=prefix)))
+        for prefix in ("", "-abc", "abc-", "Finance", "a.b", "a/b", "a_b", "a*", "a\n",
+                       7, True, None, {"prod": "finance"}):
+            with self.subTest(invalid=prefix):
+                self.assertFalse(accepts(dict(enrollment, name_prefix=prefix)))
+        grant = enrollment["resource_grants"]["s3-bucket"]
+        self.assertFalse(accepts(dict(enrollment, resource_grants={
+            "s3-bucket": dict(grant, name_prefix="finance")
+        })))
+        self.assertFalse(self.platform_schema.is_valid(dict(platform, name_prefix="finance")))
+        project = read_fixture(EXAMPLES / "projects/reports.hcl", ["resource"])
+        self.assertFalse(self.project_schema.is_valid(dict(project, name_prefix="finance")))
+
     def test_rejected_bucket_requests(self):
         for fixture, field in [
             ("absent-grant", "resource_grants"), ("environment", "environments"),
@@ -160,6 +198,7 @@ class PublicExamples(unittest.TestCase):
                 resource[field] = value
         for field, value in [
             ("versioning", True), ("versioning", False), ("bucket", "custom-name"),
+            ("name_prefix", "finance"), ("account_suffix", "333333333333"),
             ("approval", True), ("on_removal", "retain"), ("inputs", {}),
         ]:
             with self.subTest(undelegated=field, value=value):
