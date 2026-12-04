@@ -16,3 +16,19 @@ onboarding "forecast" {
   environments  = { dev = "development", prod = "production" }
   image_sources = ["forecast-images"]
 }
+
+onboarding "reports" {
+  repository   = "https://git.example.org/teams/reports"
+  pipelines    = []
+  environments = { dev = "development", stage = "development", prod = "production" }
+
+  resource_grants = {
+    "s3-bucket" = {
+      resource_types       = ["private-bucket"]
+      environments         = ["dev", "prod"]
+      max_per_project      = 2
+      allowed_names        = ["results", "archive"]
+      approval_required_in = ["prod"]
+    }
+  }
+}

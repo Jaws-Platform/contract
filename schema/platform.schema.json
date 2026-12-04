@@ -1,15 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.4.0",
+  "title": "JAWS platform · normalized HCL 0.5.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.4.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.5.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
       "uniqueItems": true,
-      "items": {"enum": ["accounts", "pipelines", "profiles", "sites", "onboarding"]},
+      "items": {"enum": ["accounts", "pipelines", "profiles", "sites", "onboarding", "resource_types"]},
       "description": "Each name loads the matching registries/<name>.hcl file from the platform checkout."
     },
     "account": {
@@ -31,6 +31,12 @@
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {"$ref": "#/$defs/pipeline"}
+    },
+    "resource_type": {
+      "description": "Platform offerings keyed by the label a project selects in its resource declaration.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/resource_type"}
     },
     "onboarding": {
       "type": "object",
@@ -111,15 +117,44 @@
       },
       "required": ["url", "owned_files"]
     },
+    "resource_type": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"description": "Built-in resource kind used for grants and shared quota accounting.", "const": "s3-bucket"},
+        "visibility": {"description": "The bucket must remain private.", "const": "private"},
+        "versioning": {"description": "Object versioning is enabled, including when the field is omitted.", "const": true, "default": true},
+        "on_removal": {"description": "Removing the declaration retains the managed bucket, its object versions and its occupied slot.", "const": "retain"}
+      },
+      "required": ["kind", "visibility", "on_removal"]
+    },
+    "resource_grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "resource_types": {"description": "Offering labels that must resolve to the kind named by the grant.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true},
+        "environments": {"description": "Environment labels on this enrollment that map to registered accounts.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true},
+        "max_per_project": {"description": "One ceiling for this project and kind across all offerings and environments. Each in-flight, ready or retained bucket occupies one slot. Zero pauses creation.", "type": "integer", "minimum": 0},
+        "allowed_names": {"description": "Exact, case-sensitive logical resource labels. Omission delegates the choice of any valid label. Listing a name reserves no capacity.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true},
+        "approval_required_in": {"description": "Granted environments that require protected approval of the reviewed plan before reserving capacity or making changes. Omission requires no additional approval.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true}
+      },
+      "required": ["resource_types", "environments", "max_per_project"]
+    },
     "onboarding": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "repository": {"description": "Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately.", "$ref": "#/$defs/repository_url"},
         "pipelines": {"description": "Pipeline labels granted to this repository.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "resource_grants": {
+          "description": "Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind.",
+          "type": "object",
+          "propertyNames": {"const": "s3-bucket"},
+          "additionalProperties": {"$ref": "#/$defs/resource_grant"}
+        },
         "site": {"$ref": "#/$defs/name"},
         "environments": {
-          "description": "Maps stage targets to registered account aliases.",
+          "description": "Maps environment labels used by pipeline stages and resource grants to registered account aliases.",
           "type": "object",
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {"$ref": "#/$defs/name"}

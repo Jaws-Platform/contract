@@ -1,6 +1,33 @@
 # Project guide
 
-Keep your project declaration alongside the code it describes. Set `project` to the label the platform owner assigned in `onboarding`, such as `docs`. The platform owner maintains the repository URL in that enrollment. The `uses` field selects a pipeline the platform has granted to your project. The operation label, such as `publish`, is the name your team gives that operation. [Platform onboarding](platform.md#identify-each-projects-repository)
+Keep your project declaration alongside the code it describes. Set `project` to the label the platform owner assigned in `onboarding`, such as `docs`. The platform owner maintains the repository URL in that enrollment. In a deployment or job, `uses` selects a granted pipeline. In a resource, it selects a granted offering. Each block's label is the name your team gives that operation or resource. [Platform onboarding](platform.md#identify-each-projects-repository)
+
+## Request a private bucket
+
+The reports team needs storage before it has a deployment or job. Its entire declaration names one resource, the offering and the target environment. The logical name `results` identifies this request across retries. [Tested storage-only project](../examples/projects/reports.hcl) · [Platform grant](platform.md#grant-a-private-bucket)
+
+<!-- example: projects/reports.hcl -->
+```hcl
+contract_version = "0.5.0"
+project          = "reports"
+
+resource "results" {
+  uses        = "private-bucket"
+  environment = "prod"
+}
+```
+<!-- end example -->
+
+Preview shows the resolved target, private visibility, enabled versioning, intended access and current usage. The reports grant allows `results` in prod and requires platform approval for that environment. Preview and approval reserve no capacity. Another qualifying request can take the last slot before this apply. After readiness, use the returned data identity and allowed prefix. The binding includes the physical bucket location.
+
+| Rejected declaration | Reason |
+| --- | --- |
+| The forecast project requests the offering. | Its existing pipelines and enrolled environments give it no bucket grant. [Absent grant](../examples/rejected/bucket-absent-grant.hcl) |
+| The reports project selects an environment outside the grant. | The owner must grant the environment for this kind even when onboarding maps it to an account. [Ungranted environment](../examples/rejected/bucket-environment.hcl) |
+| The reports project names the resource `Results`. | The allowed label `results` is case-sensitive. Spare capacity cannot authorize another name. [Ungranted name](../examples/rejected/bucket-name.hcl) |
+| The project sets `versioning` on the resource. | The only resource fields are `uses` and `environment`. Even `versioning = true` is a schema error. [Versioning override](../examples/rejected/bucket-versioning.hcl) |
+
+Removing the declaration leaves the bucket, its stored versions and its quota slot with the project. Renaming the block does not transfer ownership. Existing data access follows its own grants. An owner must explicitly authorize a transfer, adoption or destruction. [Retention and recovery](platform.md#what-the-trusted-provisioner-must-check)
 
 ## Publish the docs site
 
@@ -8,7 +35,7 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.4.0"
+contract_version = "0.5.0"
 project          = "docs"
 
 deployment "publish" {
@@ -26,7 +53,7 @@ The forecast team declares two operations. Submitting `train` requests a bounded
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.4.0"
+contract_version = "0.5.0"
 project          = "forecast"
 
 job "train" {
@@ -47,3 +74,5 @@ deployment "release" {
 <!-- end example -->
 
 When a declaration is rejected, check the repository’s onboarding, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Onboarding](../examples/platform/registries/onboarding.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
+
+For a 0.4.0 deployment-only or job-only project, set `contract_version = "0.5.0"` when your platform upgrades. Keep the existing operation labels, pipelines and inputs. Resource blocks are optional. [Upgrade from 0.4.0](../README.md#upgrade-from-040)
