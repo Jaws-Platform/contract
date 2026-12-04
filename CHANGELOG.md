@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/Jaws-Platform/contract/compare/v0.7.0...v0.8.0) (2026-12-04)
+
+
+### Features
+
+* **schema:** declare workforce account access ([428e22f](https://github.com/Jaws-Platform/contract/commit/428e22f73cc4a1e33f65abf5875cec7ef14b3089))
+
 ## [0.7.0](https://github.com/Jaws-Platform/contract/compare/v0.6.0...v0.7.0) (2026-12-04)
 
 
