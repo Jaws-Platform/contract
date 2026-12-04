@@ -1,4 +1,4 @@
-name: PR title
+name: PR title and public interface
 
 # Its own workflow, and the only one that runs when a pull request is edited, so
 # an edit of the title or the body re-runs this check alone. GitHub judges a
@@ -36,3 +36,7 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$PR_TITLE" | npx commitlint --verbose
+      - name: Check the public interface comparison
+        # These two apps generate their own dependency and release PR bodies.
+        if: github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'jaws-platform-release-bot[bot]'
+        run: node tools/workflows/public-interface.mjs
