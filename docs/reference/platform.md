@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.7.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.8.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,11 +8,14 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.7.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.8.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
-| `registries` | no | list of one of `accounts`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
+| `registries` | no | list of one of `accounts`, `organizations`, `identities`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
 | `account.<label>.aws_account_id` | yes | string, max length `12`, matches `^[0-9]{12}$` | Twelve-digit identifier of an existing AWS account. |
+| `account.<label>.access` | no | [access](#access) | Additional workforce grants on this registered member account alone. |
+| `organization` | no | map from [name](#name) to [organization_scope](#organization_scope) | One locally named, verified AWS organization. Grants here cover all its active, registered member accounts. |
+| `managed_group` | no | map from [name](#name) to [managed_group](#managed_group) | Optional groups whose direct membership the platform owner manages in the native IAM Identity Center directory. Other groups can be referenced directly in access blocks. |
 | `profile` | no | map from [name](#name) to [profile](#profile) |  |
 | `pipeline` | no | map from [name](#name) to [pipeline](#pipeline) |  |
 | `resource_type` | no | map from [name](#name) to [resource_type](#resource_type) | Platform offerings keyed by the label a project selects in its resource declaration. |
@@ -22,6 +25,36 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 ## name
 
 string, matches `^[A-Za-z0-9]`, excludes pattern `[^A-Za-z0-9._-]`
+
+## exact_access_name
+
+Exact directory name or OU path segment. Interior spaces are allowed. Leading or trailing whitespace, control characters and wildcard characters are invalid.
+
+## organization_scope
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `accounts` | no | list of [name](#name), distinct items | Registered aliases expected immediately below this node. Each physical account has at most one declared placement. Core verifies placement against AWS. |
+| `access` | no | [access](#access) | Permission sets inherited by eligible accounts in this scope and its descendants. |
+| `ou` | no | map from [exact_access_name](#exact_access_name) to [organization_scope](#organization_scope) | Child OUs keyed by exact AWS name under this parent. |
+
+## access
+
+Nest an administrator or read_only block once per permission set in each scope. Supply groups, users, or both. Direct and inherited grants add together.
+
+## access_grantees
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `groups` | no | list of [exact_access_name](#exact_access_name), min items `1`, distinct items | Exact IAM Identity Center group display names, including groups declared in identities.hcl. |
+| `users` | no | list of [exact_access_name](#exact_access_name), min items `1`, distinct items | Exact IAM Identity Center usernames for direct grants. |
+
+## managed_group
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `display_name` | yes | [exact_access_name](#exact_access_name) | Unique directory display name used in access blocks. Creating or adopting a native group requires owner review. |
+| `members` | yes | list of [exact_access_name](#exact_access_name), distinct items | Desired direct members by exact existing username. An explicit empty list proposes removing every member of this owned group. |
 
 ## repository_url
 

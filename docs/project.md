@@ -8,7 +8,7 @@ The reports team needs storage before it has a deployment or job. Its entire dec
 
 <!-- example: projects/reports.hcl -->
 ```hcl
-contract_version = "0.7.0"
+contract_version = "0.8.0"
 project          = "reports"
 
 resource "results" {
@@ -37,7 +37,7 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.7.0"
+contract_version = "0.8.0"
 project          = "docs"
 
 deployment "publish" {
@@ -54,7 +54,7 @@ The forecast team declares a training job and two deployments. Submitting `train
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.7.0"
+contract_version = "0.8.0"
 project          = "forecast"
 
 job "train" {
@@ -76,4 +76,4 @@ deployment "release-status" {}
 
 When a declaration is rejected, check the repository’s onboarding, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Onboarding](../examples/platform/registries/onboarding.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
 
-When your platform upgrades from 0.5.0 or 0.6.0, set `contract_version = "0.7.0"`. Compare each old job or deployment `uses` value with the owner's new grant before removing that field. Preserve resource `uses` and coordinate any resource environment rename with the owner. The owner sets the entire release route and its gates on the pipeline. A project cannot request selected stages in `inputs`. [Upgrade guide](../README.md#upgrade-from-060)
+When upgrading from 0.5.0 or 0.6.0 to 0.7.0, compare each old job or deployment `uses` value with the owner's new grant before removing that field. Preserve resource `uses` and coordinate any resource environment rename with the owner. The owner sets the entire release route and its gates on the pipeline. A project cannot request selected stages in `inputs`. The candidate 0.8.0 adds workforce grants to the platform interface. A 0.7.0 project updates its version field when its platform adopts a compatible consumer. [Upgrade guide](../README.md#upgrade-from-070)

@@ -12,24 +12,31 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 REGISTRIES = {
-    "accounts": "account", "pipelines": "pipeline", "profiles": "profile",
+    "accounts": "account", "organizations": "organization", "identities": "managed_group",
+    "pipelines": "pipeline", "profiles": "profile",
     "sites": "site", "resource_types": "resource_type", "onboarding": "onboarding",
 }
 
 
-def read_fixture(path, block_types):
-    """Normalize the labeled blocks in these literal HCL example files."""
-    with path.open(encoding="utf-8") as source:
-        document = hcl2.load(source)
+def normalize_blocks(document, block_types, location):
+    """Convert supported labeled HCL blocks to schema maps, preserving their parent scope."""
+    children = {"organization": ("access", "ou"), "ou": ("access", "ou"), "account": ("access",)}
     for kind in document.keys() & set(block_types):
         entries = {}
         for block in document[kind]:
             ((label, fields),) = block.items()
             if label in entries:
-                raise ValueError(f"{path}: duplicate {kind} {label}")
+                raise ValueError(f"{location}: duplicate {kind} {label}")
+            if kind in children:
+                normalize_blocks(fields, children[kind], f"{location}/{kind}/{label}")
             entries[label] = fields
         document[kind] = entries
     return document
+
+
+def read_fixture(path, block_types):
+    with path.open(encoding="utf-8") as source:
+        return normalize_blocks(hcl2.load(source), block_types, path)
 
 
 def read_platform(folder):

@@ -8,11 +8,86 @@ Start with the platform entry file in your protected platform repository. Each r
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.7.0"
+contract_version = "0.8.0"
 tooling_account  = "tooling"
-registries       = ["accounts", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
+registries       = ["accounts", "organizations", "identities", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
 ```
 <!-- end example -->
+
+## Grant workforce access to AWS accounts
+
+Put an `access` block on the organization, OU or account whose access you are defining. Its label is the standard permission set. List groups by exact directory display name and people by exact directory username. A grant can contain either list or both. The optional `organizations` registry describes placement. An account can have a direct grant without a declared organization tree. The candidate contract describes owner intent. AWS preview and apply are planned Core capabilities.
+
+<!-- example: platform/registries/organizations.hcl -->
+```hcl
+organization "company" {
+  access "read_only" {
+    groups = ["Cloud Auditors"]
+  }
+
+  ou "Workloads" {
+    ou "Research" {
+      accounts = ["development", "staging"]
+
+      access "administrator" {
+        groups = ["Research Operators"]
+      }
+    }
+  }
+}
+```
+<!-- end example -->
+
+Organization grants cover every verified, active, registered member account, including those outside the OUs shown. OU grants reach eligible accounts at or below that OU. Each `accounts` list records expected immediate placement. Core must verify actual membership and parentage in AWS before using it. A newly enrolled account or a move calls for a new owner preview. The first executor excludes the management account and rejects a direct grant to it.
+
+<!-- example: platform/registries/accounts.hcl -->
+```hcl
+# Fictional account IDs for this example.
+account "tooling" {
+  aws_account_id = "111111111111"
+}
+
+account "development" {
+  aws_account_id = "222222222222"
+}
+
+account "staging" {
+  aws_account_id = "444444444444"
+}
+
+account "production" {
+  aws_account_id = "333333333333"
+
+  access "read_only" {
+    users = ["reviewer@example.org"]
+  }
+}
+```
+<!-- end example -->
+
+The two permission sets are `administrator` (AWS `AdministratorAccess`) and `read_only` (AWS `ReadOnlyAccess` with explicit denies for `secretsmanager:GetSecretValue` and `kms:Decrypt`). Direct and inherited grants add together. In this example, Research Operators can select administrator in development and staging. Cloud Auditors can select read-only on every eligible account. The individual production reviewer receives read-only there. A person with both permission sets chooses one at sign-in. [AWS account assignments](https://docs.aws.amazon.com/singlesignon/latest/userguide/assignusers.html)
+
+### Who maintains group membership
+
+A group named in an access block can stay with its current directory owner. For a team that wants to review its roster in Git, the optional `identities` registry declares a native IAM Identity Center group and its desired direct members. The local block label identifies the declaration. Access blocks use the group's `display_name`. Each member must already exist in the connected directory.
+
+<!-- example: platform/registries/identities.hcl -->
+```hcl
+# Fictional existing user in a group managed through the native Identity Center directory.
+managed_group "research" {
+  display_name = "Research Operators"
+  members      = ["analyst@example.org"]
+}
+```
+<!-- end example -->
+
+JAWS must preview creation or explicit adoption before managing the complete roster of a native group. An existing group with the same display name requires a verified ownership handoff. An explicit `members = []` proposes clearing that group's roster. Retiring the declaration preserves the group and its members for handoff. Referencing an externally managed group in a grant leaves its roster with its directory owner. The identity provider continues to handle sign-in, MFA and user lifecycle. [AWS group membership](https://docs.aws.amazon.com/singlesignon/latest/userguide/adduserstogroups.html) · [Synchronizing external directories](https://docs.aws.amazon.com/singlesignon/latest/userguide/provision-automatically.html)
+
+### What the owner preview must explain
+
+Adding another analyst to Research Operators changes one group membership. The existing group assignments give that person administrator in development and staging. The preview should name those accounts, the permission set and the source OU even when the assignment diff is empty. Show direct and inherited access separately by source, and keep every source when several grants produce one physical assignment. Removing a direct grant can leave a group grant in effect.
+
+Resolve names to stable IDs and compare declared membership, verified placement and actual assignments with the last reviewed customer-owned state. A group can also grant access to other accounts or applications. Identify those effects before changing a roster and hold a change whose impact the owner cannot verify. Recheck the evidence before apply. Preserve external assignments, management-account access, independent recovery and V1 permission-set durations during adoption. Existing AWS sessions can remain valid until expiry. Only an owner-authorized workflow may change rosters or assignments. [AWS session lifetime](https://docs.aws.amazon.com/singlesignon/latest/userguide/authconcept.html)
 
 ## Identify each project's repository
 
