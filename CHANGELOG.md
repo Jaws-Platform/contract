@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Jaws-Platform/contract/compare/v0.5.0...v0.6.0) (2026-12-04)
+
+
+### Features
+
+* **schema:** allow a project resource name prefix on onboarding ([#15](https://github.com/Jaws-Platform/contract/issues/15)) ([af04bdd](https://github.com/Jaws-Platform/contract/commit/af04bdda3e1b8bbb26cf5e4ec8dd42d9dd7ba575))
+
 ## [0.5.0](https://github.com/Jaws-Platform/contract/compare/v0.4.0...v0.5.0) (2026-12-04)
 
 
