@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0](https://github.com/Jaws-Platform/contract/compare/v0.6.0...v0.7.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** bind named operations to pipelines and isolate service stages ([#17](https://github.com/Jaws-Platform/contract/issues/17))
+
+### Features
+
+* **schema:** bind named operations to pipelines and isolate service stages ([#17](https://github.com/Jaws-Platform/contract/issues/17)) ([bd2421f](https://github.com/Jaws-Platform/contract/commit/bd2421f63bb25ad25e93da5a061901641c6c1a42))
+
 ## [0.6.0](https://github.com/Jaws-Platform/contract/compare/v0.5.0...v0.6.0) (2026-12-04)
 
 
