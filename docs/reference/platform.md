@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.6.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.7.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.6.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.7.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -73,10 +73,14 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | --- | --- | --- | --- |
 | `repository` | yes | [repository_url](#repository_url) | Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately. |
 | `name_prefix` | no | string, matches `^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`, excludes pattern `[^a-z0-9-]` | Optional prefix for new physical names the platform selects for this project across environments and resource kinds. Omit to use the base name alone. When set, join the prefix and base with a hyphen and validate the complete name for its resource kind. Existing and in-flight bindings keep their recorded names. |
-| `pipelines` | yes | list of [name](#name), distinct items | Pipeline labels granted to this repository. |
+| `jobs` | no | map from [name](#name) to object | Named jobs this repository may request. The owner selects the pipeline for each operation. |
+| `jobs.<label>.pipeline` | yes | [name](#name) | Platform pipeline for this job. |
+| `deployments` | no | map from [name](#name) to object | Named deployments this repository may request. The owner binds each operation to its pipeline and target. |
+| `deployments.<label>.pipeline` | yes | [name](#name) | Platform pipeline for this deployment. |
+| `deployments.<label>.service` | no | [name](#name) | Logical service target. Required for container-service and forbidden for other workloads. |
 | `resource_grants` | no | map from `"s3-bucket"` to [resource_grant](#resource_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
 | `site` | no | [name](#name) |  |
-| `environments` | no | map from [name](#name) to [name](#name) | Maps environment labels used by pipeline stages and resource grants to registered account aliases. |
+| `environments` | no | map from [name](#name) to [name](#name) | Maps environment labels to registered account aliases. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label. |
 | `image_sources` | no | list of [name](#name), distinct items | Image sources permitted for this project. |
 
 ## pipeline
@@ -96,7 +100,7 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `resume` | no | string, min length `1` | Checkpoint recovery policy for a training campaign. |
 | `cost_center` | no | string, min length `1` | Cost attribution label for the workload. |
 | `profile` | no | [name](#name) |  |
-| `stages` | no | list of [stage](#stage), min items `1` | Ordered targets and gates for a container release. |
+| `stages` | no | list of [stage](#stage), min items `1` | Complete container release route and its gates in deployment order. Use dev or prod alone, dev/prod, stage/prod, or dev/stage/prod. Each target must bind to its own physical account. |
 
 ### Fields by workload
 
@@ -148,6 +152,6 @@ Choose this form for `test`.
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `target` | yes | [name](#name) | Environment name bound by project onboarding. |
+| `target` | yes | one of `dev`, `stage`, `prod` | Canonical service stage bound by the project's environments map. |
 | `before_deploy` | no | list of [gate](#gate), min items `1` | Ordered gates evaluated before deployment to this target. |
 | `after_deploy` | no | list of [gate](#gate), min items `1` | Ordered gates evaluated after deployment to this target. |

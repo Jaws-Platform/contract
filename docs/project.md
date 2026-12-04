@@ -1,6 +1,6 @@
 # Project guide
 
-Keep your project declaration alongside the code it describes. Set `project` to the label the platform owner assigned in `onboarding`, such as `docs`. The platform owner maintains the repository URL in that enrollment. In a deployment or job, `uses` selects a granted pipeline. In a resource, it selects a granted offering. Each block's label is the name your team gives that operation or resource. [Platform onboarding](platform.md#identify-each-projects-repository)
+Keep your project declaration alongside the code it describes. Set `project` to the label the platform owner assigned in `onboarding`, such as `docs`. The platform owner maintains the repository URL in that enrollment. In a deployment or job, use the exact kind and label granted by the platform. Supply only the pipeline's delegated inputs. An operation with no delegated inputs may have an empty body. In a resource block, your team chooses a logical resource name and `uses` selects a granted offering. [Platform onboarding](platform.md#identify-each-projects-repository)
 
 ## Request a private bucket
 
@@ -8,7 +8,7 @@ The reports team needs storage before it has a deployment or job. Its entire dec
 
 <!-- example: projects/reports.hcl -->
 ```hcl
-contract_version = "0.6.0"
+contract_version = "0.7.0"
 project          = "reports"
 
 resource "results" {
@@ -24,7 +24,7 @@ Preview shows the resolved target, private visibility, enabled versioning, inten
 
 | Rejected declaration | Reason |
 | --- | --- |
-| The forecast project requests the offering. | Its existing pipelines and enrolled environments give it no bucket grant. [Absent grant](../examples/rejected/bucket-absent-grant.hcl) |
+| The forecast project requests the offering. | Its named jobs, deployments and enrolled environments give it no bucket grant. [Absent grant](../examples/rejected/bucket-absent-grant.hcl) |
 | The reports project selects an environment outside the grant. | The owner must grant the environment for this kind even when onboarding maps it to an account. [Ungranted environment](../examples/rejected/bucket-environment.hcl) |
 | The reports project names the resource `Results`. | The allowed label `results` is case-sensitive. Spare capacity cannot authorize another name. [Ungranted name](../examples/rejected/bucket-name.hcl) |
 | The project sets `versioning` on the resource. | The only resource fields are `uses` and `environment`. Even `versioning = true` is a schema error. [Versioning override](../examples/rejected/bucket-versioning.hcl) |
@@ -37,11 +37,10 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.6.0"
+contract_version = "0.7.0"
 project          = "docs"
 
 deployment "publish" {
-  uses   = "public-site"
   inputs = { directory = "site" }
 }
 ```
@@ -51,15 +50,14 @@ The handbook team uses the same `deployment "publish"` label with the `staff-sit
 
 ## Train a model and release a service
 
-The forecast team declares two operations. Submitting `train` requests a bounded job using an approved compute profile, dataset and output. Submitting `release` requests an update to the enrolled service using the platform’s promotion route. A completed training run leaves the running service in place until the team submits a release. [Tested forecast project](../examples/projects/forecast.hcl)
+The forecast team declares a training job and two deployments. Submitting `train` requests a bounded job using an approved compute profile, dataset and output. Submitting `release` requests an update to the enrolled service using the platform’s promotion route. The independent status service has its own `release-status` grant with no project inputs. A completed training job supplies no deployment authority. [Tested forecast project](../examples/projects/forecast.hcl) · [Rejected pipeline override](../examples/rejected/service-pipeline.hcl) · [Rejected target override](../examples/rejected/service-retarget.hcl)
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.6.0"
+contract_version = "0.7.0"
 project          = "forecast"
 
 job "train" {
-  uses = "model-training"
   inputs = {
     profile    = "gpu-small"
     entrypoint = "scripts/train.py"
@@ -69,12 +67,13 @@ job "train" {
 }
 
 deployment "release" {
-  uses   = "api-release"
   inputs = { acceptance_test = "tests/smoke.sh" }
 }
+
+deployment "release-status" {}
 ```
 <!-- end example -->
 
 When a declaration is rejected, check the repository’s onboarding, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Onboarding](../examples/platform/registries/onboarding.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
 
-For a 0.5.0 project, update only `contract_version` to `"0.6.0"` when the platform upgrades. The resource and operation blocks keep their existing fields. [Upgrade from 0.5.0](../README.md#upgrade-from-050)
+When your platform upgrades from 0.5.0 or 0.6.0, set `contract_version = "0.7.0"`. Compare each old job or deployment `uses` value with the owner's new grant before removing that field. Preserve resource `uses` and coordinate any resource environment rename with the owner. The owner sets the entire release route and its gates on the pipeline. A project cannot request selected stages in `inputs`. [Upgrade guide](../README.md#upgrade-from-060)
