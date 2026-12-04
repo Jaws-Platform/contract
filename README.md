@@ -6,13 +6,13 @@
 [![CI](https://github.com/Jaws-Platform/contract/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/Jaws-Platform/contract/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Jaws-Platform/contract/blob/main/LICENSE)
 
-The JAWS contract defines two HCL interfaces that share one version. A platform owner grants pipelines and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage.
+The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage.
 
 ## Documentation
 
 | Author | Guide | Generated field reference |
 | --- | --- | --- |
-| Platform owner | [Register accounts and grant pipelines and resources](docs/platform.md) | [Platform fields, grants and workload requirements](docs/reference/platform.md) |
+| Platform owner | [Register accounts and grant named operations and resources](docs/platform.md) | [Platform fields, grants and workload requirements](docs/reference/platform.md) |
 | Project team | [Request a bucket, publish a site, train a model and release a service](docs/project.md) | [Project resources and operation inputs](docs/reference/project.md) |
 
 ## Start with a site publication
@@ -20,23 +20,22 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and exact files the publisher owns. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.6.0"
+contract_version = "0.7.0"
 project          = "docs"
 
 deployment "publish" {
-  uses   = "public-site"
   inputs = { directory = "site" }
 }
 ```
 
-Follow `public-site` to its pipeline, then find `docs` in onboarding. It points to `site "product-docs"`, which owns `index.html` and `assets/site.css`. A build that contains an unowned key must report a conflict. An unowned file missing from a build stays in place. A project that supplies `inputs.site` to redirect publication to the staff handbook must be rejected. [Project declaration](examples/projects/docs.hcl) · [Pipelines](examples/platform/registries/pipelines.hcl) · [Onboarding](examples/platform/registries/onboarding.hcl) · [Sites](examples/platform/registries/sites.hcl) · [Rejected example](examples/rejected/retarget.hcl)
+The platform binds `docs.deployments.publish` to the `public-site` pipeline. The enrollment points to `site "product-docs"`, which owns `index.html` and `assets/site.css`. A build that contains an unowned key must report a conflict. An unowned file missing from a build stays in place. A project that supplies `inputs.site` to redirect publication to the staff handbook must be rejected. [Project declaration](examples/projects/docs.hcl) · [Pipelines](examples/platform/registries/pipelines.hcl) · [Onboarding](examples/platform/registries/onboarding.hcl) · [Sites](examples/platform/registries/sites.hcl) · [Rejected example](examples/rejected/retarget.hcl)
 
 ## Platform registries
 
 | Registry | What the platform owner sets |
 | --- | --- |
 | [Pipelines](examples/platform/registries/pipelines.hcl) | Each `pipeline` selects a built-in `workload`, lists delegated `project_inputs` and defines policy such as release gates. |
-| [Onboarding](examples/platform/registries/onboarding.hcl) | Each `onboarding` identifies the project's repository by its full HTTPS URL. It grants pipelines and can grant resource offerings by built-in kind, bind a site, register image sources and environment accounts, or choose a project-wide resource name prefix. |
+| [Onboarding](examples/platform/registries/onboarding.hcl) | Each `onboarding` identifies the project's repository by its full HTTPS URL. Its optional `jobs` and `deployments` maps bind exact operation labels to pipelines. It can also grant resource offerings, bind a site and choose a project-wide name prefix, approved image sources and environment accounts. |
 | [Resource types](examples/platform/registries/resource_types.hcl) | Each `resource_type` names an offering. The `private-bucket` offering fixes private visibility, versioning and retention. |
 | [Sites](examples/platform/registries/sites.hcl) | Each `site` defines its URL and exact publisher-owned files. A private site also specifies its audience. |
 | [Compute profiles](examples/platform/registries/profiles.hcl) | Each `profile` fixes an instance type, purchase option and runtime limit. The example trainer selects `gpu-small` through a delegated input. |
@@ -46,36 +45,40 @@ The platform entry file loads each named registry from `registries/<name>.hcl` r
 
 ## Project deployments and jobs
 
-A `deployment` updates an enrolled target. A `job` runs a bounded task and can produce durable output. In the forecast example, `job "train"` writes a candidate model. The team separately submits `deployment "release"` to promote a service image through dev and prod. The platform requires a smoke test, a 15-minute healthy period and production approval. The handbook and public docs projects each select a publishing directory, with different site access policies set by the platform. [Forecast project](examples/projects/forecast.hcl) · [Staff handbook](examples/projects/handbook.hcl)
+A `deployment` updates an enrolled target. A `job` runs a bounded task and can produce durable output. In the forecast example, `job "train"` writes a candidate model. The team separately submits `deployment "release"` to promote a service image through dev and prod. Its `api-release` pipeline requires a smoke test, a 15-minute healthy period and production approval. A separate `release-status` deployment in that repository binds the production-only `status-release` pipeline to `forecast-status`. The handbook and public docs projects each select a publishing directory, with different site access policies set by the platform. [Forecast project](examples/projects/forecast.hcl) · [Staff handbook](examples/projects/handbook.hcl)
 
 | Project block | Built-in workload kinds |
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
 
+## Upgrade from 0.6.0
+
+Version 0.7.0 moves job and deployment pipeline selection into platform-owned named grants, tightens service routes and requires one environment label per physical workload account across the platform. Keep the deployed consumer and protected policy revision available for existing operations and owner recovery while preparing the upgrade.
+
+1. Validate the original platform and project files with their matching released consumer. Inventory each project's jobs and deployments by exact name, kind and `uses`. Prepare working copies for the upgrade.
+2. Run the candidate consumer's read-only upgrade check against the complete platform. Review every conflicting AWS account ID and all of its project, environment and alias assignments, including unused bindings. Review custom service target names and routes that end at staging or run out of order.
+3. For each conflict, rebind the stage to a distinct account. Alternatively, explicitly retire a binding once the owner verifies it is unused by grants, workloads and recovery. Keep existing resources, versions, state and independent recovery access in their original accounts. A configuration edit neither moves data nor migrates an active deployment.
+4. Map any custom service target to the intended `dev`, `stage` or `prod` stage. Update the pipeline and enrollment together and preserve the target's gates. Standalone resource grants may use custom environment labels under the same physical-account isolation rule.
+5. For each operation the owner still authorizes, add a named grant under `jobs` or `deployments` and review its pipeline and destination. For container deployments, supply the intended installed service. A flat pipeline list cannot establish an operation name or service identity.
+6. Compare every original operation's `uses` with its proposed grant. Review missing operations, changed pipelines, sites, services or routes before removing project job/deployment `uses` and the enrollment's flat `pipelines` list. Resource `uses` still selects the offered resource type. Preserve the pinned binary, configuration, plans and recovery records for existing work.
+7. Validate the platform and project copies together with `contract_version = "0.7.0"` in the platform entry file and every project file. Registry fragments inherit the platform version. Verify every site, resource grant, account and release route before activating a consumer that supports 0.7.0. A conflicting binding blocks activation.
+
+In the 0.6.0 example, `reports.dev`, `reports.stage`, `forecast.dev` and `cost-reports.dev` all resolve to `222222222222`. The candidate binds `reports.stage` to `staging` in `444444444444`. The reports grant still permits buckets in dev and prod, with approval required in prod. The storage-only reports project updates its version field and keeps its resource declaration. The docs project removes `uses = "public-site"` from `deployment "publish"` after its owner approves `deployments.publish.pipeline = "public-site"` and checks the site binding. [Enrollment example](examples/platform/registries/onboarding.hcl) · [Cross-project collision](examples/rejected/stage-account-alias.hcl) · [Tagged-fixture upgrade tests](tests/contract/test_upgrade.py)
+
+Keep any existing `name_prefix` on onboarding. The `cost-reports` project keeps its owner-selected `finance` prefix, bucket grant and project declaration. Older consumers and in-flight operations keep their recorded names, state and recovery locations. [Project naming](docs/platform.md#choose-a-project-wide-resource-name-prefix)
+
 ## Upgrade from 0.5.0
 
-Upgrade to a consumer supporting 0.6.0, then set `contract_version = "0.6.0"` in both the platform and project files. Registry fragments inherit the platform version. Existing grants and resource declarations carry forward. A 0.5.0 reader rejects `name_prefix` on onboarding even if the document declares the old version.
+Use the same [named-operation and account migration](#upgrade-from-060) with your 0.5.0 consumer and original HCL. In the tagged example, the shared development account has three affected bindings. Version 0.5.0 predates the optional project name prefix. Compare newly proposed names with installed bindings before allocating resources. A retained or in-flight resource must stay reachable using its recorded identity and recovery access. [Naming changes introduced in 0.6.0](https://github.com/Jaws-Platform/contract/blob/v0.6.0/README.md#upgrade-from-050)
 
-By default, the next allocation starts from its logical name. Set `name_prefix = "finance"` on one project's onboarding to start new physical names with `finance-` in all its environments. Existing and in-flight bindings retain their recorded physical names and recovery locations. Check that the provisioner and independent recovery role can access those bindings and the newly reviewed destinations and state locations. [Platform naming examples](docs/platform.md#choose-a-project-wide-resource-name-prefix) · [Upgrade conformance](tests/contract/test_upgrade.py)
-
-## Upgrade from 0.4.0
-
-Use a consumer that supports contract 0.5.0 and change `contract_version = "0.4.0"` to `contract_version = "0.5.0"` in the platform entry file and each project file. Registry fragments inherit the platform version.
-
-| Existing declaration | Result after the version update |
-| --- | --- |
-| Deployment-only project | The same operation selects the same pipeline, target, inputs and release policy. |
-| Job-only project | The same job selects the same pipeline, inputs and data-access policy. |
-| Enrollment with existing pipeline, site or data grants | Those grants keep their scope. Bucket creation requires a separate `resource_grants["s3-bucket"]` entry. |
-
-An older consumer must reject an unsupported version or restriction before any write, including a quota reservation. For example, a 0.4.0 reader must reject a platform that includes `resource_grants`, even if its version field still says 0.4.0. An executor that accepts the syntax must also enforce every applicable restriction before allowing a change. [Platform apply checks](docs/platform.md#what-the-trusted-provisioner-must-check)
+Owners upgrading from 0.4.0 should also review the [0.5.0 migration](https://github.com/Jaws-Platform/contract/blob/v0.5.0/README.md#upgrade-from-040). Older consumers must reject an unsupported version before any write, including a quota reservation. [Platform apply checks](docs/platform.md#what-the-trusted-provisioner-must-check)
 
 ## Implementing the contract
 
 The two JSON Schemas describe normalized HCL. A one-label block becomes a map entry keyed by its label. Field names and identifiers are case-sensitive. Declarations use literal strings, integers, booleans, lists and objects. Readers reject duplicate definitions, unsupported versions, interpolations and computed expressions. [Platform schema](schema/platform.schema.json) · [Project schema](schema/project.schema.json)
 
-Go consumers of this contract pin `github.com/Jaws-Platform/contract v0.6.0` in their `go.mod`. The module embeds the two schema files at build time. Read either one by filename from `contract.Schemas()`.
+Go consumers pin the released `github.com/Jaws-Platform/contract` module that matches their supported interface. The module embeds the two schema files at build time. Read either one by filename from `contract.Schemas()`.
 
 ```go
 package validator
@@ -93,4 +96,4 @@ func platformSchema() ([]byte, error) {
 
 The project schema is available as `project.schema.json` in the same filesystem. Tools and tests can import `github.com/Jaws-Platform/contract/examples` separately and read tested HCL such as `projects/docs.hcl` from `examples.Files()`. Other languages can read the JSON files directly from `schema/` in the chosen contract revision.
 
-After decoding, an executor checks the trusted caller's repository binding, pipeline grants, operation kind and delegated inputs. It enforces platform policy and checks its own workload support before starting work. Schema validation alone cannot authorize a deployment. `contract_version` identifies the interface version. The customer's platform policy has a separate revision. [Conformance checks and contributor setup](CONTRIBUTING.md)
+After decoding, an executor checks the trusted caller's repository binding, the named grant for the exact operation kind and label, its target and delegated inputs. It enforces platform policy and checks its own workload support before starting work. Schema validation alone cannot authorize a deployment. `contract_version` identifies the interface version. The customer's platform policy has a separate revision. [Conformance checks and contributor setup](CONTRIBUTING.md)

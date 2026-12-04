@@ -1,4 +1,4 @@
-contract_version = "0.6.0"
+contract_version = "0.7.0"
 project          = "reports"
 
 # The grant lists "results". Logical names are case-sensitive.

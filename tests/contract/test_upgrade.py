@@ -1,5 +1,6 @@
-"""Exercise the contract upgrade using the previous release's schemas and HCL."""
+"""Exercise contract upgrades using tagged schemas and HCL."""
 
+from copy import deepcopy
 from io import BytesIO
 from pathlib import Path
 import subprocess
@@ -7,7 +8,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from test_examples import EXAMPLES, ROOT, read_fixture, read_platform, resource_denial, validator
+from test_examples import (EXAMPLES, ROOT, conflicting_stage_bindings, read_fixture, read_platform,
+                           resource_denial, validator)
 
 
 def standalone_project(examples, project, kind):
@@ -18,7 +20,7 @@ def standalone_project(examples, project, kind):
     return document
 
 
-class ReleasedContract(unittest.TestCase):
+class ReleasedFixtures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         checkout = TemporaryDirectory()
@@ -32,19 +34,21 @@ class ReleasedContract(unittest.TestCase):
         cls.previous_examples = previous / "examples"
         cls.previous_platform = read_platform(cls.previous_examples / "platform")
         cls.current_platform = read_platform(EXAMPLES / "platform")
+        cls.version = cls.current_platform["contract_version"]
         cls.old_platform_schema = validator("platform", previous)
         cls.old_project_schema = validator("project", previous)
         cls.platform_schema = validator("platform")
         cls.project_schema = validator("project")
 
 
-class UpgradeFromV040(ReleasedContract):
+class UpgradeFromV040(ReleasedFixtures):
     tag = "v0.4.0"
 
-    def test_existing_platform_only_needs_version_update(self):
+    def test_old_pipeline_list_requires_explicit_named_grants(self):
         self.old_platform_schema.validate(self.previous_platform)
-        self.assertFalse(self.platform_schema.is_valid(self.previous_platform))
-        self.platform_schema.validate(dict(self.previous_platform, contract_version=self.current_platform["contract_version"]))
+        bumped = dict(self.previous_platform, contract_version=self.version)
+        self.assertFalse(self.platform_schema.is_valid(bumped))
+        self.platform_schema.validate(self.current_platform)
 
     def test_deployment_only_and_job_only_keep_their_operations(self):
         for project, kind, label in [("docs", "deployment", "publish"), ("forecast", "job", "train")]:
@@ -54,11 +58,11 @@ class UpgradeFromV040(ReleasedContract):
                 self.old_project_schema.validate(old)
                 self.assertFalse(self.project_schema.is_valid(old))
                 self.project_schema.validate(new)
-                self.assertEqual(new, dict(old, contract_version=self.current_platform["contract_version"]))
-                pipeline = new[kind][label]["uses"]
+                pipeline = old[kind][label].pop("uses")
+                self.assertEqual(new, dict(old, contract_version=self.version))
                 enrollment = self.current_platform["onboarding"][project]
-                self.assertEqual(enrollment, self.previous_platform["onboarding"][project])
-                self.assertIn(pipeline, enrollment["pipelines"])
+                self.assertEqual(enrollment[kind + "s"][label]["pipeline"], pipeline)
+                self.assertIn(pipeline, self.previous_platform["onboarding"][project]["pipelines"])
                 self.assertEqual(self.current_platform["pipeline"][pipeline],
                                  self.previous_platform["pipeline"][pipeline])
 
@@ -83,36 +87,110 @@ class UpgradeFromV040(ReleasedContract):
         self.assertIn("resource_grants", errors[0].message)
 
 
-class UpgradeFromV050(ReleasedContract):
-    tag = "v0.5.0"
+class NamedOperationUpgrade:
+    """Conformance shared by the two releases with repository-wide pipeline lists."""
 
-    def test_existing_enrollments_keep_their_grants_and_omit_the_prefix(self):
-        current = self.current_platform
-        self.old_platform_schema.validate(self.previous_platform)
-        self.platform_schema.validate(dict(self.previous_platform,
-                                           contract_version=current["contract_version"]))
-        for project, old in self.previous_platform["onboarding"].items():
-            with self.subTest(project=project):
-                self.assertEqual(current["onboarding"][project], old)
-                self.assertNotIn("name_prefix", old)
+    def test_rebind_or_retire_shared_stage_before_upgrading(self):
+        old = self.previous_platform
+        self.old_platform_schema.validate(old)
+        self.assertFalse(self.old_platform_schema.is_valid(self.current_platform))
+        bindings = {(project, "dev", "development") for project in self.dev_projects}
+        bindings.add(("reports", "stage", "development"))
+        self.assertEqual(conflicting_stage_bindings(old), {"222222222222": bindings})
+        for resolution in ["rebind", "retire"]:
+            with self.subTest(resolution=resolution):
+                migrated = deepcopy(self.current_platform)
+                migrated["onboarding"] = {name: migrated["onboarding"][name] for name in old["onboarding"]}
+                candidate = deepcopy(migrated)
+                candidate["onboarding"]["reports"]["environments"] = deepcopy(
+                    old["onboarding"]["reports"]["environments"])
+                environments = candidate["onboarding"]["reports"]["environments"]
+                self.assertEqual(conflicting_stage_bindings(candidate), conflicting_stage_bindings(old))
+                if resolution == "rebind":
+                    environments["stage"] = "staging"
+                    self.assertEqual(candidate, migrated)
+                else:
+                    del environments["stage"]
+                self.platform_schema.validate(candidate)
+                self.assertEqual(conflicting_stage_bindings(candidate), {})
+                enrollment = candidate["onboarding"]["reports"]
+                for environment in ["dev", "prod"]:
+                    bucket = {"uses": "private-bucket", "environment": environment}
+                    self.assertIsNone(resource_denial(candidate, enrollment, "results", bucket))
 
-    def test_project_declarations_only_need_the_version_update(self):
+    def test_custom_service_target_requires_explicit_rebinding(self):
+        platform = deepcopy(self.previous_platform)
+        platform["onboarding"] = {"forecast": platform["onboarding"]["forecast"]}
+        route = platform["pipeline"]["api-release"]["stages"]
+        enrollment = platform["onboarding"]["forecast"]["environments"]
+        route[0]["target"] = "development-team"
+        enrollment["development-team"] = enrollment.pop("dev")
+        self.old_platform_schema.validate(platform)
+        platform["contract_version"] = self.version
+        del platform["onboarding"]["forecast"]["pipelines"]
+        platform["onboarding"]["forecast"]["deployments"] = {
+            "release": {"pipeline": "api-release", "service": "forecast-api"}
+        }
+        self.assertFalse(self.platform_schema.is_valid(platform))
+
+        route[0]["target"] = "dev"
+        enrollment["dev"] = enrollment.pop("development-team")
+        self.platform_schema.validate(platform)
+        self.assertEqual(conflicting_stage_bindings(platform), {})
+        self.assertEqual(route, self.previous_platform["pipeline"]["api-release"]["stages"])
+
+    def test_migrate_operations_with_owner_review_and_preserve_resource_grants(self):
+        old_platform = self.previous_platform
+        bumped = dict(old_platform, contract_version=self.version)
+        self.assertFalse(self.platform_schema.is_valid(bumped))
+        self.assertFalse(self.old_platform_schema.is_valid(
+            dict(self.current_platform, contract_version=old_platform["contract_version"])))
         for path in (self.previous_examples / "projects").glob("*.hcl"):
             with self.subTest(project=path.stem):
-                kinds = ["deployment", "job", "resource"]
-                old = read_fixture(path, kinds)
-                current = read_fixture(EXAMPLES / "projects" / path.name, kinds)
+                blocks = ["deployment", "job", "resource"]
+                old = read_fixture(path, blocks)
+                new = read_fixture(EXAMPLES / "projects" / path.name, blocks)
                 self.old_project_schema.validate(old)
-                self.project_schema.validate(current)
-                self.assertEqual(current, dict(old, contract_version=self.current_platform["contract_version"]))
+                self.project_schema.validate(new)
+                enrollment = self.current_platform["onboarding"][path.stem]
+                released = old_platform["onboarding"][path.stem]
+                for field in ["repository", "site", "resource_grants", "name_prefix", "image_sources"]:
+                    self.assertEqual(enrollment.get(field), released.get(field), field)
+                self.assertEqual(new.get("resource"), old.get("resource"))
+                if "deployment" in old or "job" in old:
+                    self.assertFalse(self.project_schema.is_valid(dict(old, contract_version=self.version)))
+                    self.assertFalse(self.old_project_schema.is_valid(
+                        dict(new, contract_version=old["contract_version"])))
+                else:
+                    self.assertEqual(new, dict(old, contract_version=self.version))
+                for kind in ["deployment", "job"]:
+                    for name, op in old.get(kind, {}).items():
+                        pipeline = op.pop("uses")
+                        self.assertIn(pipeline, released["pipelines"])
+                        self.assertEqual(enrollment[kind + "s"][name]["pipeline"], pipeline)
+                        self.assertEqual(new[kind][name], op)
+
+
+class UpgradeFromV050(NamedOperationUpgrade, ReleasedFixtures):
+    tag = "v0.5.0"
+    dev_projects = ("forecast", "reports")
 
     def test_released_schema_rejects_the_new_onboarding_setting(self):
-        hub = self.previous_platform
-        registration = dict(hub["onboarding"]["reports"], name_prefix="finance")
-        updated = dict(hub, onboarding=dict(hub["onboarding"], reports=registration))
-        errors = list(self.old_platform_schema.iter_errors(updated))
+        hub = deepcopy(self.previous_platform)
+        hub["onboarding"]["reports"]["name_prefix"] = "finance"
+        errors = list(self.old_platform_schema.iter_errors(hub))
         self.assertEqual(len(errors), 1)
         self.assertEqual(list(errors[0].path), ["onboarding", "reports"])
         self.assertEqual(errors[0].validator, "additionalProperties")
         self.assertIn("name_prefix", errors[0].message)
-        self.platform_schema.validate(dict(updated, contract_version=self.current_platform["contract_version"]))
+
+
+class UpgradeFromV060(NamedOperationUpgrade, ReleasedFixtures):
+    tag = "v0.6.0"
+    dev_projects = ("cost-reports", "forecast", "reports")
+
+    def test_prefixed_resource_enrollment_only_drops_empty_pipeline_list(self):
+        old = dict(self.previous_platform["onboarding"]["cost-reports"])
+        self.assertEqual(old["name_prefix"], "finance")
+        self.assertEqual(old.pop("pipelines"), [])
+        self.assertEqual(self.current_platform["onboarding"]["cost-reports"], old)

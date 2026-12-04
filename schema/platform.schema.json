@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.6.0",
+  "title": "JAWS platform · normalized HCL 0.7.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.6.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.7.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
@@ -151,7 +151,29 @@
           "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",
           "not": {"pattern": "[^a-z0-9-]"}
         },
-        "pipelines": {"description": "Pipeline labels granted to this repository.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "jobs": {
+          "description": "Named jobs this repository may request. The owner selects the pipeline for each operation.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false,
+            "properties": {"pipeline": {"description": "Platform pipeline for this job.", "$ref": "#/$defs/name"}},
+            "required": ["pipeline"]
+          }
+        },
+        "deployments": {
+          "description": "Named deployments this repository may request. The owner binds each operation to its pipeline and target.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "pipeline": {"description": "Platform pipeline for this deployment.", "$ref": "#/$defs/name"},
+              "service": {"description": "Logical service target. Required for container-service and forbidden for other workloads.", "$ref": "#/$defs/name"}
+            },
+            "required": ["pipeline"]
+          }
+        },
         "resource_grants": {
           "description": "Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind.",
           "type": "object",
@@ -160,14 +182,14 @@
         },
         "site": {"$ref": "#/$defs/name"},
         "environments": {
-          "description": "Maps environment labels used by pipeline stages and resource grants to registered account aliases.",
+          "description": "Maps environment labels to registered account aliases. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label.",
           "type": "object",
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {"$ref": "#/$defs/name"}
         },
         "image_sources": {"description": "Image sources permitted for this project.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true}
       },
-      "required": ["repository", "pipelines"]
+      "required": ["repository"]
     },
     "pipeline": {
       "type": "object",
@@ -200,7 +222,33 @@
         "resume": {"description": "Checkpoint recovery policy for a training campaign.", "type": "string", "minLength": 1},
         "cost_center": {"description": "Cost attribution label for the workload.", "type": "string", "minLength": 1},
         "profile": {"$ref": "#/$defs/name"},
-        "stages": {"description": "Ordered targets and gates for a container release.", "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/stage"}}
+        "stages": {
+          "description": "Complete container release route and its gates in deployment order. Use dev or prod alone, dev/prod, stage/prod, or dev/stage/prod. Each target must bind to its own physical account.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/stage"},
+          "anyOf": [
+            {
+              "maxItems": 1,
+              "prefixItems": [{"properties": {"target": {"enum": ["dev", "prod"]}}}]
+            },
+            {
+              "minItems": 2, "maxItems": 2,
+              "prefixItems": [
+                {"properties": {"target": {"enum": ["dev", "stage"]}}},
+                {"properties": {"target": {"const": "prod"}}}
+              ]
+            },
+            {
+              "minItems": 3, "maxItems": 3,
+              "prefixItems": [
+                {"properties": {"target": {"const": "dev"}}},
+                {"properties": {"target": {"const": "stage"}}},
+                {"properties": {"target": {"const": "prod"}}}
+              ]
+            }
+          ]
+        }
       },
       "required": ["workload", "project_inputs"],
       "allOf": [
@@ -327,7 +375,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "target": {"description": "Environment name bound by project onboarding.", "$ref": "#/$defs/name"},
+        "target": {"description": "Canonical service stage bound by the project's environments map.", "enum": ["dev", "stage", "prod"]},
         "before_deploy": {"description": "Ordered gates evaluated before deployment to this target.", "type": "array", "items": {"$ref": "#/$defs/gate"}, "minItems": 1},
         "after_deploy": {"description": "Ordered gates evaluated after deployment to this target.", "type": "array", "items": {"$ref": "#/$defs/gate"}, "minItems": 1}
       },

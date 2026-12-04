@@ -25,3 +25,9 @@ pipeline "api-release" {
     { target = "prod", before_deploy = [{ approval = "release-owner" }] }
   ]
 }
+
+pipeline "status-release" {
+  workload       = "container-service"
+  project_inputs = []
+  stages         = [{ target = "prod" }]
+}

@@ -1,6 +1,7 @@
 """Check the public fixtures. Runtime authorization belongs to each executor."""
 
 import json
+from copy import deepcopy
 from pathlib import Path
 import unittest
 
@@ -48,6 +49,17 @@ def validator(kind, root=ROOT):
     return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
+def conflicting_stage_bindings(platform):
+    """Describe the physical accounts used for multiple stages in an example."""
+    assignments = {}
+    for project, enrollment in platform["onboarding"].items():
+        for stage, alias in enrollment.get("environments", {}).items():
+            account_id = platform["account"][alias]["aws_account_id"]
+            assignments.setdefault(account_id, set()).add((project, stage, alias))
+    return {account_id: bindings for account_id, bindings in assignments.items()
+            if len({stage for _, stage, _ in bindings}) > 1}
+
+
 def check_grant_references(platform, enrollment):
     """Check the grant references that normalized JSON Schema cannot resolve."""
     for kind, grant in enrollment.get("resource_grants", {}).items():
@@ -62,6 +74,35 @@ def check_grant_references(platform, enrollment):
         for env in grant.get("approval_required_in", []):
             if env not in grant["environments"]:
                 raise ValueError(f"approval_required_in: {env} must be a granted environment")
+
+
+def check_operation_grants(platform):
+    """Check workload kinds and resolved service routes across the example platform."""
+    deployment_kinds = {"site-publish", "private-site", "container-service", "databricks-workspace"}
+    target_authority = {}
+    for entry in platform["onboarding"].values():
+        if entry.get("jobs", {}).keys() & entry.get("deployments", {}).keys():
+            raise ValueError("operation name used for both a job and a deployment")
+        for kind in ("jobs", "deployments"):
+            for grant in entry.get(kind, {}).values():
+                pipeline = grant["pipeline"]
+                if pipeline not in platform["pipeline"]:
+                    raise ValueError("unknown pipeline")
+                pipe = platform["pipeline"][pipeline]
+                if (kind == "deployments") != (pipe["workload"] in deployment_kinds):
+                    raise ValueError("pipeline has wrong operation kind")
+                if (pipe["workload"] == "container-service") != ("service" in grant):
+                    raise ValueError("service must appear on container deployments only")
+                if "service" in grant:
+                    route = []
+                    for stage in pipe["stages"]:
+                        target = stage["target"]
+                        alias = entry["environments"][target]
+                        route.append((target, platform["account"][alias]["aws_account_id"]))
+                    for _, account_id in route:
+                        key = (account_id, grant["service"])
+                        if target_authority.setdefault(key, (pipeline, route)) != (pipeline, route):
+                            raise ValueError("conflicting service routes")
 
 
 def resource_denial(platform, enrollment, name, resource):
@@ -83,6 +124,19 @@ def resource_denial(platform, enrollment, name, resource):
     return None
 
 
+def resolve_operation(platform, project, kind, name):
+    """Resolve the example operation exactly as its owner bound it."""
+    enrollment = platform["onboarding"][project["project"]]
+    grant = enrollment.get(kind + "s", {}).get(name)
+    if grant is None:
+        raise ValueError("no grant for this operation kind and name")
+    inputs = project[kind][name].get("inputs", {})
+    pipeline = platform["pipeline"][grant["pipeline"]]
+    if set(inputs) != set(pipeline["project_inputs"]):
+        raise ValueError("inputs must match the delegated names")
+    return grant
+
+
 class PublicExamples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -94,8 +148,9 @@ class PublicExamples(unittest.TestCase):
         hub = self.platform
         self.platform_schema.validate(hub)
         self.assertIn(hub["tooling_account"], hub["account"])
+        self.assertEqual(conflicting_stage_bindings(hub), {})
+        check_operation_grants(hub)
         for registration in hub["onboarding"].values():
-            self.assertLessEqual(set(registration["pipelines"]), hub["pipeline"].keys())
             if "site" in registration:
                 self.assertIn(registration["site"], hub["site"])
             accounts = registration.get("environments", {}).values()
@@ -103,6 +158,27 @@ class PublicExamples(unittest.TestCase):
             check_grant_references(hub, registration)
         for pipeline in hub["pipeline"].values():
             self.assertLessEqual(set(pipeline.get("allowed_profiles", [])), hub["profile"].keys())
+
+    def test_service_route_order(self):
+        pipe = self.platform["pipeline"]["api-release"]
+        for targets, allowed in [
+            (["prod"], True), (["dev"], True), (["dev", "prod"], True),
+            (["stage", "prod"], True), (["dev", "stage", "prod"], True),
+            ([], False), (["stage"], False), (["dev", "stage"], False),
+            (["dev", "dev", "prod"], False), (["prod", "dev"], False),
+            (["stage", "dev", "prod"], False), (["production"], False),
+        ]:
+            with self.subTest(targets=targets):
+                stages = [{"target": target} for target in targets]
+                hub = dict(self.platform, pipeline={"api-release": dict(pipe, stages=stages)})
+                self.assertEqual(self.platform_schema.is_valid(hub), allowed)
+
+    def test_rejected_cross_project_aliases(self):
+        hub = read_fixture(EXAMPLES / "rejected/stage-account-alias.hcl", ["account", "onboarding"])
+        self.platform_schema.validate(hub)
+        self.assertEqual(conflicting_stage_bindings(hub),
+                         {"222222222222": {("api", "dev", "api-development"),
+                                           ("web", "prod", "web-production")}})
 
     def test_onboarded_projects_match_their_grants(self):
         projects = sorted((EXAMPLES / "projects").glob("*.hcl"))
@@ -114,20 +190,93 @@ class PublicExamples(unittest.TestCase):
                 self.assertEqual(project["project"], path.stem)
                 entry = self.platform["onboarding"][path.stem]
                 for kind in ("deployment", "job"):
-                    for op in project.get(kind, {}).values():
-                        self.assertIn(op["uses"], entry["pipelines"])
-                        pipeline = self.platform["pipeline"][op["uses"]]
-                        self.assertEqual(set(op["inputs"]), set(pipeline["project_inputs"]))
-                        if "profile" in op["inputs"]:
-                            self.assertIn(op["inputs"]["profile"], pipeline["allowed_profiles"])
+                    for label, op in project.get(kind, {}).items():
+                        grant = resolve_operation(self.platform, project, kind, label)
+                        pipeline = self.platform["pipeline"][grant["pipeline"]]
+                        inputs = op.get("inputs", {})
+                        if "profile" in inputs:
+                            self.assertIn(inputs["profile"], pipeline["allowed_profiles"])
                 for name, resource in project.get("resource", {}).items():
                     self.assertIsNone(resource_denial(self.platform, entry, name, resource))
+
+    def test_named_grants_reject_unknown_fields_and_flat_pipeline_lists(self):
+        entry = {"repository": "https://git.example.org/test/project"}
+        for fields in [
+            {"pipelines": []}, {"pipelines": ["api-release"], "jobs": {}},
+            {"jobs": {"task": {}}}, {"jobs": {"task": {"uses": "model-training"}}},
+            {"jobs": {"task": {"pipeline": "model-training", "service": "status"}}},
+            {"deployments": {"release": {"service": "forecast-api"}}},
+            {"deployments": {"release": {"pipeline": "api-release", "stages": ["prod"]}}},
+        ]:
+            with self.subTest(fields=fields):
+                platform = dict(self.platform, onboarding={"test": dict(entry, **fields)})
+                self.assertFalse(self.platform_schema.is_valid(platform))
+
+    def test_named_grants_check_references_and_kind(self):
+        for grants, reason in [
+            ({"jobs": {"train": {"pipeline": "missing"}}}, "unknown pipeline"),
+            ({"jobs": {"train": {"pipeline": "api-release"}}}, "wrong operation kind"),
+            ({"deployments": {"release": {"pipeline": "model-training"}}}, "wrong operation kind"),
+            ({"deployments": {"release": {"pipeline": "api-release"}}}, "service must appear"),
+            ({"deployments": {"publish": {"pipeline": "public-site", "service": "api"}}},
+             "service must appear"),
+            ({"jobs": {"x": {"pipeline": "model-training"}},
+              "deployments": {"x": {"pipeline": "public-site"}}}, "both a job and a deployment"),
+        ]:
+            with self.subTest(grants=grants):
+                entry = {"repository": "https://git.example.org/test/project", **grants}
+                hub = dict(self.platform, onboarding={"test": entry})
+                self.platform_schema.validate(hub)
+                with self.assertRaisesRegex(ValueError, reason):
+                    check_operation_grants(hub)
+
+    def test_overlapping_service_targets_require_the_same_pipeline_and_resolved_route(self):
+        hub = deepcopy(self.platform)
+        entry = hub["onboarding"]["forecast"]
+        # Its second service has a separately authorized production-only route.
+        shorter = entry["deployments"]["release-status"]
+        self.assertEqual(shorter, {"pipeline": "status-release", "service": "forecast-status"})
+        shorter["service"] = "forecast-api"
+        with self.assertRaisesRegex(ValueError, "conflicting service routes"):
+            check_operation_grants(hub)
+        del entry["deployments"]["release-status"]
+        second = deepcopy(entry)
+        second["repository"] = "https://git.example.org/test/another-service"
+        hub["onboarding"]["another-service"] = second
+        check_operation_grants(hub)
+        hub["account"]["second-dev"] = {"aws_account_id": "555555555555"}
+        second["environments"]["dev"] = "second-dev"
+        with self.assertRaisesRegex(ValueError, "conflicting service routes"):
+            check_operation_grants(hub)
+        hub["account"]["second-prod"] = {"aws_account_id": "666666666666"}
+        second["environments"]["prod"] = "second-prod"
+        check_operation_grants(hub)
+
+    def test_service_project_cannot_override_pipeline_or_target(self):
+        bypass = read_fixture(EXAMPLES / "rejected/service-pipeline.hcl", ["deployment"])
+        self.assertFalse(self.project_schema.is_valid(bypass))
+        del bypass["deployment"]["release"]["uses"]
+        self.project_schema.validate(bypass)
+        self.assertEqual(resolve_operation(self.platform, bypass, "deployment", "release"),
+                         {"pipeline": "api-release", "service": "forecast-api"})
+        retarget = read_fixture(EXAMPLES / "rejected/service-retarget.hcl", ["deployment"])
+        self.project_schema.validate(retarget)
+        with self.assertRaisesRegex(ValueError, "delegated names"):
+            resolve_operation(self.platform, retarget, "deployment", "release-status")
+        for kind, label in [("job", "release"), ("deployment", "Release"), ("deployment", "unbound")]:
+            with self.subTest(kind=kind, label=label):
+                project = {"contract_version": retarget["contract_version"], "project": "forecast",
+                           kind: {label: {}}}
+                self.project_schema.validate(project)
+                with self.assertRaisesRegex(ValueError, "no grant"):
+                    resolve_operation(self.platform, project, kind, label)
 
     def test_storage_only_project_selects_approved_offering(self):
         project = read_fixture(EXAMPLES / "projects/reports.hcl", ["resource"])
         self.assertEqual(set(project), {"contract_version", "project", "resource"})
         enrollment = self.platform["onboarding"][project["project"]]
-        self.assertEqual(enrollment["pipelines"], [])
+        self.assertNotIn("jobs", enrollment)
+        self.assertNotIn("deployments", enrollment)
         grant = enrollment["resource_grants"]["s3-bucket"]
         resource = project["resource"]["results"]
         self.assertIsNone(resource_denial(self.platform, enrollment, "results", resource))
@@ -298,7 +447,7 @@ class PublicExamples(unittest.TestCase):
         def accepts(repository, **fields):
             return self.platform_schema.is_valid({
                 "contract_version": self.platform["contract_version"],
-                "onboarding": {"docs": {"repository": repository, "pipelines": [], **fields}},
+                "onboarding": {"docs": {"repository": repository, **fields}},
             })
 
         for url in [
@@ -331,7 +480,6 @@ class PublicExamples(unittest.TestCase):
         self.project_schema.validate(project)
         entry = self.platform["onboarding"][project["project"]]
         operation = project["deployment"]["publish"]
-        self.assertIn(operation["uses"], entry["pipelines"])
         self.assertNotEqual(operation["inputs"]["site"], entry["site"])
-        pipeline = self.platform["pipeline"][operation["uses"]]
+        pipeline = self.platform["pipeline"][entry["deployments"]["publish"]["pipeline"]]
         self.assertEqual(operation["inputs"].keys() - set(pipeline["project_inputs"]), {"site"})

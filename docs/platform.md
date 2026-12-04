@@ -1,14 +1,14 @@
 # Platform guide
 
-A platform owner decides which operations and resources a repository may request and which settings belong to the platform. The examples grant a docs team a site publisher, a forecast team training and release pipelines, and a reports team a private bucket offering.
+A platform owner decides which operations and resources a repository may request and which settings belong to the platform. The examples grant a docs team a site publisher, a forecast team a training job and two service deployments, and a reports team a private bucket offering.
 
 ## Register accounts and load the platform
 
-Start with the platform entry file in your protected platform repository. Each registry name loads a sibling file under `registries/`. In the example, `tooling`, `development` and `production` name existing accounts. The registry uses fictional IDs. [Entry file](../examples/platform/platform.hcl) · [Account registry](../examples/platform/registries/accounts.hcl)
+Start with the platform entry file in your protected platform repository. Each registry name loads a sibling file under `registries/`. In the example, `tooling`, `development`, `staging` and `production` name existing accounts. The registry uses fictional IDs. [Entry file](../examples/platform/platform.hcl) · [Account registry](../examples/platform/registries/accounts.hcl)
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.6.0"
+contract_version = "0.7.0"
 tooling_account  = "tooling"
 registries       = ["accounts", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
 ```
@@ -21,28 +21,31 @@ Use the repository's full HTTPS URL, including the Git host and every group or s
 <!-- example: platform/registries/onboarding.hcl -->
 ```hcl
 onboarding "docs" {
-  repository = "https://github.com/example-org/product-docs"
-  pipelines  = ["public-site"]
-  site       = "product-docs"
+  repository  = "https://github.com/example-org/product-docs"
+  deployments = { publish = { pipeline = "public-site" } }
+  site        = "product-docs"
 }
 
 onboarding "handbook" {
-  repository = "https://gitlab.com/example-org/staff-handbook"
-  pipelines  = ["staff-site"]
-  site       = "staff-handbook"
+  repository  = "https://gitlab.com/example-org/staff-handbook"
+  deployments = { publish = { pipeline = "staff-site" } }
+  site        = "staff-handbook"
 }
 
 onboarding "forecast" {
   repository    = "https://git.example.com/engineering/ml/forecast-service"
-  pipelines     = ["model-training", "api-release"]
+  jobs          = { train = { pipeline = "model-training" } }
+  deployments = {
+    release        = { pipeline = "api-release", service = "forecast-api" }
+    release-status = { pipeline = "status-release", service = "forecast-status" }
+  }
   environments  = { dev = "development", prod = "production" }
   image_sources = ["forecast-images"]
 }
 
 onboarding "reports" {
   repository   = "https://git.example.org/teams/reports"
-  pipelines    = []
-  environments = { dev = "development", stage = "development", prod = "production" }
+  environments = { dev = "development", stage = "staging", prod = "production" }
 
   resource_grants = {
     "s3-bucket" = {
@@ -58,7 +61,6 @@ onboarding "reports" {
 onboarding "cost-reports" {
   repository   = "https://git.example.org/teams/cost-reports"
   name_prefix  = "finance"
-  pipelines    = []
   environments = { dev = "development", prod = "production" }
 
   resource_grants = {
@@ -74,9 +76,9 @@ onboarding "cost-reports" {
 ```
 <!-- end example -->
 
-Use the same URL spelling in the enrollment and the submission, including path case, any port and any `.git` suffix. Omit credentials, query strings, fragments and a trailing slash. The URL identifies the source repository. Your build process handles checkout. At deployment time, the executor must verify the submitting identity through its configured trust mechanism and match it to the enrolled repository before applying the pipeline grants.
+Use the same URL spelling in the enrollment and the submission, including path case, any port and any `.git` suffix. Omit credentials, query strings, fragments and a trailing slash. The URL identifies the source repository. Your build process handles checkout. At deployment time, the executor must verify the submitting identity through its configured trust mechanism and match it to the enrolled repository before resolving its named operation grant.
 
-**Upgrading an existing enrollment.** Set `contract_version = "0.6.0"` in the platform and project files when the executor supports this version. Existing enrollments can omit `name_prefix`. Existing and in-flight resources keep their recorded names, state and lock locations, and recovery access. [Upgrade from 0.5.0](../README.md#upgrade-from-050)
+**Physical account isolation.** Resolve every enrollment environment through the account registry, including bindings with no current pipeline or resource grant. Every binding to a physical AWS account must have the same case-sensitive environment label. Projects may bind the same registered account at the same stage subject to their grants. Register each AWS account ID once. A second alias for the same ID cannot separate stages. Standalone bucket grants and site bindings retain their own approval and access requirements. [Cross-project rejection](../examples/rejected/stage-account-alias.hcl) · [Upgrade and recovery](../README.md#upgrade-from-060)
 
 ## Choose a project-wide resource name prefix
 
@@ -108,7 +110,7 @@ resource_type "private-bucket" {
 ```
 <!-- end example -->
 
-In the onboarding example above, `reports` has `pipelines = []`. Its `resource_grants["s3-bucket"]` grants creation through the listed offerings in the listed environments. Each list must be nonempty and distinct. Resolve every offering to this kind and every environment through this enrollment to a registered account. A site binding, pipeline grant or permission to write objects grants no bucket creation rights.
+In the onboarding example above, `reports` omits both operation maps. Its `resource_grants["s3-bucket"]` grants creation through the listed offerings in the listed environments. Each list must be nonempty and distinct. Resolve every offering to this kind and every environment through this enrollment to a registered account. A site binding, named operation grant or permission to write objects grants no bucket creation rights.
 
 | Grant field | Effect for the reports team |
 | --- | --- |
@@ -130,9 +132,17 @@ The project guide follows an allowed request and shows why four declarations are
 
 1. Define the site URL and list the exact files the publisher owns. Here, `product-docs` owns `index.html` and `assets/site.css`. The staff handbook has its own site and audience. [Site registry](../examples/platform/registries/sites.hcl)
 2. Offer the `public-site` pipeline with the built-in `site-publish` workload. Its only delegated input is `directory`. [Pipeline registry](../examples/platform/registries/pipelines.hcl)
-3. Grant the docs repository that pipeline in `onboarding "docs"` and bind it to `site = "product-docs"`. A second enrollment grants the handbook repository its private pipeline. [Onboarding registry](../examples/platform/registries/onboarding.hcl)
+3. Bind `deployments.publish.pipeline = "public-site"` and `site = "product-docs"` in the docs enrollment. The handbook enrollment binds its own `publish` operation to its private pipeline and site. [Onboarding registry](../examples/platform/registries/onboarding.hcl)
 
 The docs team can now select its build directory. A file outside the ownership list stays protected. A project that tries to change the bound site is rejected. [Project guide](project.md#publish-the-docs-site)
+
+## Bind named jobs and deployments
+
+Use an exact operation label as the map key. Within one enrollment each label belongs to a single job or deployment. Other projects may reuse the same label. Each entry selects one pipeline of the matching workload kind. Omitting a map grants no operation of that kind. A container deployment also supplies `service`, the key for the owner's installed target. Site deployments continue to resolve the enrollment's `site`.
+
+In the forecast example, `jobs.train` selects the training pipeline. The `release` deployment selects the protected API and its dev-to-prod route. The `release-status` deployment selects a separate status service and its production-only route. Review the resolved pipeline, service and stages whenever an owner edits a grant. Project inputs cannot redirect either deployment to its sibling's service or route. [Mixed enrollment](../examples/platform/registries/onboarding.hcl) · [Project inputs](../examples/projects/forecast.hcl)
+
+Across all enrollments, a service key bound in an overlapping physical account must resolve to the same pipeline and ordered stage/account route. Two independent services in one account may have different routes. The declaration checks the keys and registered accounts. Verifying that two different keys do not alias the same installed physical target requires service installation and worker checks. Those checks and release execution are pending.
 
 ## Offer training and service releases
 
@@ -150,6 +160,8 @@ profile "gpu-small" {
 
 The `model-training` pipeline includes `gpu-small` in `allowed_profiles` and exposes `profile` in `project_inputs`. It also fixes the readable dataset and writable model location. The project chooses from those grants. [Training pipeline](../examples/platform/registries/pipelines.hcl)
 
-For the same repository, `api-release` deploys to dev, runs the project's acceptance test, observes health for 15 minutes and requires approval before deploying to prod. The `forecast` onboarding maps the stage names to accounts and registers the image source. The project can submit a release independently of its training runs. [Release stages](../examples/platform/registries/pipelines.hcl) · [Environment bindings](../examples/platform/registries/onboarding.hcl)
+For the same repository, `api-release` specifies dev, the project's acceptance test, 15 minutes of observed health and approval before production. The `forecast` enrollment binds the two stage labels to different accounts and registers the image source. [Release stages](../examples/platform/registries/pipelines.hcl) · [Environment bindings](../examples/platform/registries/onboarding.hcl)
+
+Set the complete service route in the ordered `stages` list. A dev experiment or production-only service has one target. Multi-stage routes run forward and end in prod. A three-account service uses dev, stage and prod, with each test, bake or approval attached to its target. The project may supply the delegated acceptance test. Admission and execution must separately verify the service target grant, bind the full route and its policy revision to one submitted digest and check prerequisites before changing each account. Schema conformance demonstrates the policy declaration. It grants no execution authority.
 
 Look up each registry field, conditional pipeline requirement and gate form in the [platform field reference](reference/platform.md).
