@@ -1,6 +1,6 @@
 # Project guide
 
-Keep your project declaration alongside the code it describes. Use the project ID from your repository's platform onboarding. The `uses` field selects a pipeline the platform has granted to that repository. The operation label, such as `publish`, is the name your team gives that operation.
+Keep your project declaration alongside the code it describes. Set `project` to the label the platform owner assigned in `onboarding`, such as `docs`. The platform owner maintains the repository URL in that enrollment. The `uses` field selects a pipeline the platform has granted to your project. The operation label, such as `publish`, is the name your team gives that operation. [Platform onboarding](platform.md#identify-each-projects-repository)
 
 ## Publish the docs site
 
@@ -8,7 +8,7 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.3.0"
+contract_version = "0.4.0"
 project          = "docs"
 
 deployment "publish" {
@@ -26,7 +26,7 @@ The forecast team declares two operations. Submitting `train` requests a bounded
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.3.0"
+contract_version = "0.4.0"
 project          = "forecast"
 
 job "train" {

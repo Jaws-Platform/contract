@@ -20,7 +20,7 @@ The JAWS contract defines the HCL interfaces a platform owner uses to offer pipe
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and exact files the publisher owns. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.3.0"
+contract_version = "0.4.0"
 project          = "docs"
 
 deployment "publish" {
@@ -36,7 +36,7 @@ Follow `public-site` to its pipeline, then find `docs` in onboarding. It points 
 | Registry | What the platform owner sets |
 | --- | --- |
 | [Pipelines](examples/platform/registries/pipelines.hcl) | Each `pipeline` selects a built-in `workload`, lists delegated `project_inputs` and defines policy such as release gates. |
-| [Onboarding](examples/platform/registries/onboarding.hcl) | Each `onboarding` binds one repository to specific pipelines and, where needed, a site, image sources or environment accounts. Listing a pipeline in the catalog grants no access by itself. |
+| [Onboarding](examples/platform/registries/onboarding.hcl) | Each `onboarding` identifies the project's repository by its full HTTPS URL and grants pipelines. It can also bind a site, image sources or environment accounts. |
 | [Sites](examples/platform/registries/sites.hcl) | Each `site` defines its URL and exact publisher-owned files. A private site also specifies its audience. |
 | [Compute profiles](examples/platform/registries/profiles.hcl) | Each `profile` fixes an instance type, purchase option and runtime limit. The example trainer selects `gpu-small` through a delegated input. |
 | [Accounts](examples/platform/registries/accounts.hcl) | Each `account` gives an existing AWS account a local alias for tooling or an environment. The examples use fictional IDs. |
@@ -47,7 +47,7 @@ The platform entry file loads each named registry from `registries/<name>.hcl` r
 
 A `deployment` updates an enrolled target. A `job` runs a bounded task and can produce durable output. In the forecast example, `job "train"` writes a candidate model. The team separately submits `deployment "release"` to promote a service image through dev and prod. The platform requires a smoke test, a 15-minute healthy period and production approval. The handbook and public docs projects each select a publishing directory, with different site access policies set by the platform. [Forecast project](examples/projects/forecast.hcl) · [Staff handbook](examples/projects/handbook.hcl)
 
-| Project block | Built-in workload kinds in 0.3.0 |
+| Project block | Built-in workload kinds |
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
@@ -55,5 +55,23 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 ## Implementing the contract
 
 The two JSON Schemas describe normalized HCL. A one-label block becomes a map entry keyed by its label. Field names and identifiers are case-sensitive. Declarations use literal strings, integers, booleans, lists and objects. Readers reject duplicate definitions, unsupported versions, interpolations and computed expressions. [Platform schema](schema/platform.schema.json) · [Project schema](schema/project.schema.json)
+
+Go consumers pin `github.com/Jaws-Platform/contract` in their `go.mod`. The module embeds the two schema files at build time. Read either one by filename from `contract.Schemas()`.
+
+```go
+package validator
+
+import (
+	"io/fs"
+
+	"github.com/Jaws-Platform/contract"
+)
+
+func platformSchema() ([]byte, error) {
+	return fs.ReadFile(contract.Schemas(), "platform.schema.json")
+}
+```
+
+The project schema is available as `project.schema.json` in the same filesystem. Tools and tests can import `github.com/Jaws-Platform/contract/examples` separately and read tested HCL such as `projects/docs.hcl` from `examples.Files()`. Other languages can read the JSON files directly from `schema/` in the chosen contract revision.
 
 After decoding, an executor checks the trusted caller's repository binding, pipeline grants, operation kind and delegated inputs. It enforces platform policy and checks its own workload support before starting work. Schema validation alone cannot authorize a deployment. `contract_version` identifies the interface version. The customer's platform policy has a separate revision. [Conformance checks and contributor setup](CONTRIBUTING.md)

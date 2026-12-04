@@ -72,3 +72,11 @@ jobs:
           .venv/bin/python -m unittest discover -s tests/contract -v
       - name: Check generated Markdown against schemas and examples
         run: python3 scripts/generate-docs.py --check
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Validate the Go package and its embedded assets
+        run: |
+          go vet ./...
+          go test ./...

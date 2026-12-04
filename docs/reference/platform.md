@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.3.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.4.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.3.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.4.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `pipelines`, `profiles`, `sites`, `onboarding`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -21,6 +21,10 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 ## name
 
 string, matches `^[A-Za-z0-9]`, excludes pattern `[^A-Za-z0-9._-]`
+
+## repository_url
+
+Use a full HTTPS URL with a host and one or more repository path segments. Nested groups, a custom port (1–65535), percent-encoded spaces and a literal .git suffix are supported. Omit credentials, query strings, fragments, empty or dot segments, and encoded path separators. Match the enrolled spelling exactly.
 
 ## profile
 
@@ -47,8 +51,7 @@ string, matches `^[A-Za-z0-9]`, excludes pattern `[^A-Za-z0-9._-]`
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `organization` | yes | [name](#name) | Organization that owns the enrolled repository. |
-| `repository` | yes | [name](#name) | Name of the enrolled repository. |
+| `repository` | yes | [repository_url](#repository_url) | Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately. |
 | `pipelines` | yes | list of [name](#name), distinct items | Pipeline labels granted to this repository. |
 | `site` | no | [name](#name) |  |
 | `environments` | no | map from [name](#name) to [name](#name) | Maps stage targets to registered account aliases. |

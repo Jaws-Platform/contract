@@ -81,6 +81,38 @@ class PublicExamples(unittest.TestCase):
                         if "profile" in op["inputs"]:
                             self.assertIn(op["inputs"]["profile"], pipeline["allowed_profiles"])
 
+    def test_repository_url(self):
+        def accepts(repository, **fields):
+            return self.platform_schema.is_valid({
+                "contract_version": self.platform["contract_version"],
+                "onboarding": {"docs": {"repository": repository, "pipelines": [], **fields}},
+            })
+
+        for url in [
+            "https://github.com/example-org/product-docs",
+            "https://gitlab.com/example-org/group/subgroup/staff-handbook",
+            "https://git.example.com:8443/docs.git",
+            "https://[2001:db8::1]:65535/team/project",
+            "https://dev.azure.com/example/Product%20Group/_git/Guide",
+        ]:
+            with self.subTest(valid=url):
+                self.assertTrue(accepts(url))
+        for url in [
+            "product-docs", "example-org/product-docs", "git@example.org:team/repo.git",
+            "http://git.example.com/team/repo", "https:///team/repo",
+            "https://user:token@git.example.com/team/repo", "https://git.example.com",
+            "https://git.example.com:bad/repo", "https://git.example.com:65536/repo",
+            "https://git.example.com/team//repo", "https://git.example.com/team/repo/",
+            "https://git.example.com/team/../repo", "https://git.example.com/team/%2e./repo",
+            "https://git.example.com/team%2Frepo", "https://git.example.com/team%5Crepo",
+            "https://git.example.com/team/repo?ref=main", "https://git.example.com/team/repo#tag",
+            "https://git.example.com/team\\repo", "https://git.example.com/team/repo\n",
+        ]:
+            with self.subTest(invalid=url):
+                self.assertFalse(accepts(url))
+        self.assertFalse(accepts("https://github.com/example-org/product-docs",
+                                 organization="example-org"))
+
     def test_site_retarget_is_an_undelegated_input(self):
         project = read_fixture(EXAMPLES / "rejected" / "retarget.hcl", ["deployment"])
         self.project_schema.validate(project)
