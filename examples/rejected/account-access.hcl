@@ -1,4 +1,4 @@
-contract_version = "0.9.0"
+contract_version = "0.10.0"
 project          = "reports"
 
 # Workforce permissions belong to the protected platform, never the consumer project.

@@ -494,3 +494,27 @@ class PublicExamples(unittest.TestCase):
         self.assertNotEqual(operation["inputs"]["site"], entry["site"])
         pipeline = self.platform["pipeline"][entry["deployments"]["publish"]["pipeline"]]
         self.assertEqual(operation["inputs"].keys() - set(pipeline["project_inputs"]), {"site"})
+
+    def test_site_ownership_accepts_the_default_and_relative_paths(self):
+        sample = read_fixture(EXAMPLES / "site-ownership" / "sites.hcl", ["site"])
+        self.platform_schema.validate(dict(self.platform, **sample))
+        site = sample["site"]["docs-with-own-origin"]
+
+        def accepts(fields):
+            return self.platform_schema.is_valid(dict(self.platform, site={"docs": {"url": site["url"], **fields}}))
+
+        for fields in (
+            {},
+            {"owned_files": []},
+            {"owned_files": ["assets/literal*.js"]},
+            {"owned_paths": ["index.html"]},
+            {"owned_paths": ["index.html", "assets/**", "*.html", "images/*/small-*.jpg"], "owned_files": ["feed.xml"]},
+        ):
+            with self.subTest(valid=fields):
+                self.assertTrue(accepts(fields))
+
+        for paths in ([], [""], ["**", "**"], ["/assets/**"], ["assets//**"], ["assets/**/"],
+                      ["../**"], ["./**"], ["assets\\**"], ["assets/*\n"], ["assets/**.js"],
+                      ["assets/a**"], ["assets/***"], ["assets/*[ab]"], ["assets/*?"]):
+            with self.subTest(invalid=paths):
+                self.assertFalse(accepts({"owned_paths": paths}))

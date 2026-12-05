@@ -19,10 +19,10 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 
 ## Start with a site publication
 
-A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and exact files the publisher owns. The project's entire declaration fits in one file.
+A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and ownership rules. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.9.0"
+contract_version = "0.10.0"
 project          = "docs"
 
 deployment "publish" {
@@ -39,7 +39,7 @@ The platform binds `docs.deployments.publish` to the `public-site` pipeline. The
 | [Pipelines](examples/platform/registries/pipelines.hcl) | Each `pipeline` selects a built-in `workload`, lists delegated `project_inputs` and defines policy such as release gates. |
 | [Onboarding](examples/platform/registries/onboarding.hcl) | Each `onboarding` identifies the project's repository by its full HTTPS URL. Its optional `jobs` and `deployments` maps bind exact operation labels to pipelines. It can also grant resource offerings, bind a site and choose a project-wide name prefix, approved image sources and environment accounts. |
 | [Resource types](examples/platform/registries/resource_types.hcl) | Each `resource_type` names an offering. The `private-bucket` offering fixes private visibility, versioning and retention. |
-| [Sites](examples/platform/registries/sites.hcl) | Each `site` defines its URL and exact publisher-owned files. A private site also specifies its audience. |
+| [Sites](examples/platform/registries/sites.hcl) | Each `site` defines its URL and publisher ownership as exact keys, globs, or both. A private site also specifies its audience. |
 | [Compute profiles](examples/platform/registries/profiles.hcl) | Each `profile` fixes an instance type, purchase option and runtime limit. The example trainer selects `gpu-small` through a delegated input. |
 | [Accounts](examples/platform/registries/accounts.hcl) | Each `account` gives an existing AWS account a local alias for tooling or an environment. An optional nested `access` block grants people or groups a permission set on that account. The examples use fictional IDs. |
 | [Organizations](examples/platform/registries/organizations.hcl) | Place accounts in OUs and declare inherited `access` at the organization or OU level. |
@@ -56,6 +56,10 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
+
+## Upgrade from 0.9.0
+
+Update the platform and project version fields to `"0.10.0"` together. Existing `owned_files` lists and project inputs keep their meaning. After recording the current deployment, a site with a dedicated publish directory can omit its exact list to use the whole-directory default or replace it with a narrower `owned_paths` list. [Site ownership](docs/platform.md#whole-directories-and-generated-asset-names) · [Upgrade checks](tests/contract/test_upgrade.py)
 
 ## Upgrade from 0.8.0
 
