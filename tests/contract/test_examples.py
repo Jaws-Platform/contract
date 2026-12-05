@@ -12,9 +12,10 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 REGISTRIES = {
-    "accounts": "account", "organizations": "organization", "identities": "managed_group",
-    "pipelines": "pipeline", "profiles": "profile",
-    "sites": "site", "resource_types": "resource_type", "onboarding": "onboarding",
+    "accounts": ("account",), "organizations": ("organization",), "identities": ("managed_group",),
+    "contacts": ("primary_contact", "alternate_contact"),
+    "pipelines": ("pipeline",), "profiles": ("profile",),
+    "sites": ("site",), "resource_types": ("resource_type",), "onboarding": ("onboarding",),
 }
 
 
@@ -40,12 +41,15 @@ def read_fixture(path, block_types):
 
 
 def read_platform(folder):
-    platform = read_fixture(folder / "platform.hcl", REGISTRIES.values())
+    kinds = [kind for kinds in REGISTRIES.values() for kind in kinds]
+    platform = read_fixture(folder / "platform.hcl", kinds)
+    if platform.keys() & {"primary_contact", "alternate_contact"}:
+        raise ValueError("Named contacts must be declared in registries/contacts.hcl")
     for name in platform["registries"]:
-        kind = REGISTRIES[name]
-        fragment = read_fixture(folder / "registries" / f"{name}.hcl", [kind])
-        if set(fragment) != {kind} or kind in platform:
-            raise ValueError(f"Expected a single source of {kind} blocks in {name}.hcl")
+        kinds = REGISTRIES[name]
+        fragment = read_fixture(folder / "registries" / f"{name}.hcl", kinds)
+        if not fragment or fragment.keys() - set(kinds) or fragment.keys() & platform.keys():
+            raise ValueError(f"Expected only {', '.join(kinds)} blocks in {name}.hcl, from one source")
         platform.update(fragment)
     return platform
 

@@ -6,7 +6,7 @@
 [![CI](https://github.com/Jaws-Platform/contract/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/Jaws-Platform/contract/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Jaws-Platform/contract/blob/main/LICENSE)
 
-The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage. The candidate 0.8.0 platform interface lets the owner declare who may sign in to AWS accounts and manage the rosters of selected native directory groups. AWS preview and apply require a future owner-operated Core release.
+The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage. The platform owner can declare workforce access, native directory group rosters and desired AWS account contacts. Account contact preview and apply require a supporting owner-operated executor.
 
 ## Documentation
 
@@ -14,6 +14,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 | --- | --- | --- |
 | Platform owner | [Register accounts and grant named operations and resources](docs/platform.md) | [Platform fields, grants and workload requirements](docs/reference/platform.md) |
 | Workforce access administrator | [Grant workforce access by organization, OU or account](docs/platform.md#grant-workforce-access-to-aws-accounts) | [Account access fields](docs/reference/platform.md#access) |
+| Account contact owner | [Manage AWS account contacts](docs/platform.md#manage-aws-account-contacts) | [Contact fields](docs/reference/platform.md#primary_contact) |
 | Project team | [Request a bucket, publish a site, train a model and release a service](docs/project.md) | [Project resources and operation inputs](docs/reference/project.md) |
 
 ## Start with a site publication
@@ -21,7 +22,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and exact files the publisher owns. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.8.0"
+contract_version = "0.9.0"
 project          = "docs"
 
 deployment "publish" {
@@ -42,9 +43,10 @@ The platform binds `docs.deployments.publish` to the `public-site` pipeline. The
 | [Compute profiles](examples/platform/registries/profiles.hcl) | Each `profile` fixes an instance type, purchase option and runtime limit. The example trainer selects `gpu-small` through a delegated input. |
 | [Accounts](examples/platform/registries/accounts.hcl) | Each `account` gives an existing AWS account a local alias for tooling or an environment. An optional nested `access` block grants people or groups a permission set on that account. The examples use fictional IDs. |
 | [Organizations](examples/platform/registries/organizations.hcl) | Place accounts in OUs and declare inherited `access` at the organization or OU level. |
+| [Contacts](examples/platform/registries/contacts.hcl) | Declare reusable primary and alternate records for organization defaults, OU defaults and account overrides. |
 | [Identities](examples/platform/registries/identities.hcl) | Optionally declare a native `managed_group` and its direct member usernames. Directory-owned groups can be used without a declaration. |
 
-The platform entry file loads each named registry from `registries/<name>.hcl` relative to itself. Each file contains only its registry's block kind. A small platform can declare a kind inline if it omits that registry from the list. Labels resolve across the complete platform. A project file declares its own resources and operations. [Platform entry file](examples/platform/platform.hcl)
+The platform entry file loads each named registry from `registries/<name>.hcl` relative to itself. Each file contains its registry’s block kinds. The `contacts` registry carries both `primary_contact` and `alternate_contact`. A small platform can declare other registry kinds inline when it omits their registry from the list. Labels resolve across the complete platform. A project file declares its own resources and operations. [Platform entry file](examples/platform/platform.hcl)
 
 ## Project deployments and jobs
 
@@ -55,9 +57,15 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
 
+## Upgrade from 0.8.0
+
+Update `contract_version` to `"0.9.0"` in the platform entry file and each project file together. Existing platform files with no contact declarations select no contact records after a version-only upgrade. Workforce placements and grants, directory group rosters, named operations, resource grants and project inputs carry over unchanged. Keep contact configuration optional and use an executor that supports the new version before activating it.
+
+The v0.8.0 schema rejects contact declarations. To use the new interface, add the optional `contacts` registry or complete inline account overrides in the protected platform repository. Review all affected accounts as soon as a default is configured. A version update or declaration alone grants no permission to apply contact changes. [Contact semantics](docs/platform.md#manage-aws-account-contacts) · [Published-baseline comparison](tests/contract/test_upgrade.py)
+
 ## Upgrade from 0.7.0
 
-For the candidate 0.8.0 contract, update the platform and project version fields together. The `organizations` and `identities` registries and all nested `access` blocks are optional. A project only changes its version field. Its named operations, bucket grants and identities keep their existing meaning. The schema describes desired workforce access. Applying assignments requires separate owner authorization and an executor that supports this capability.
+For the 0.8.0 contract, update the platform and project version fields together. The `organizations` and `identities` registries and all nested `access` blocks are optional. A project only changes its version field. Its named operations, bucket grants and identities keep their existing meaning. The schema describes desired workforce access. Applying assignments requires separate owner authorization and an executor that supports this capability.
 
 Keep any existing access manager authoritative while reviewing an adoption. Compare directory identities, physical accounts, permission-set ARNs, effective policies, session lengths and existing assignments before ownership changes. Preserve management-account access and independent recovery. [Scope and adoption rules](docs/platform.md#grant-workforce-access-to-aws-accounts)
 

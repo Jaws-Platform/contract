@@ -1,15 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.8.0",
+  "title": "JAWS platform · normalized HCL 0.9.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.8.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.9.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
       "uniqueItems": true,
-      "items": {"enum": ["accounts", "organizations", "identities", "pipelines", "profiles", "sites", "onboarding", "resource_types"]},
+      "items": {"enum": ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "onboarding", "resource_types"]},
       "description": "Each name loads the matching registries/<name>.hcl file from the platform checkout."
     },
     "account": {
@@ -20,9 +20,37 @@
         "additionalProperties": false,
         "properties": {
           "aws_account_id": {"description": "Twelve-digit identifier of an existing AWS account.", "type": "string", "pattern": "^[0-9]{12}$", "maxLength": 12},
-          "access": {"description": "Additional workforce grants on this registered member account alone.", "$ref": "#/$defs/access"}
+          "access": {"description": "Additional workforce grants on this registered member account alone.", "$ref": "#/$defs/access"},
+          "primary_contact": {"description": "Complete primary override, by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/primary_contact"}]},
+          "contacts": {
+            "description": "Alternate overrides by role. Omission and inherit select defaults for verified members. Set inherit to opt the management account into organization defaults. Set unmanaged to preserve all four live records.",
+            "oneOf": [{"enum": ["inherit", "unmanaged"]}, {"$ref": "#/$defs/alternate_overrides"}]
+          },
+          "unmanaged_contacts": {"description": "Roles whose live AWS record should be preserved and whose JAWS ownership should be released if held.", "type": "array", "items": {"enum": ["primary", "billing", "security", "operations"]}, "uniqueItems": true}
         },
-        "required": ["aws_account_id"]
+        "required": ["aws_account_id"],
+        "allOf": [
+          {
+            "if": {"required": ["contacts"], "properties": {"contacts": {"const": "unmanaged"}}},
+            "then": {"not": {"anyOf": [{"required": ["primary_contact"]}, {"required": ["unmanaged_contacts"]}]}}
+          },
+          {
+            "if": {"required": ["unmanaged_contacts"], "properties": {"unmanaged_contacts": {"contains": {"const": "primary"}}}},
+            "then": {"not": {"required": ["primary_contact"]}}
+          },
+          {
+            "if": {"required": ["unmanaged_contacts"], "properties": {"unmanaged_contacts": {"contains": {"const": "billing"}}}},
+            "then": {"not": {"required": ["contacts"], "properties": {"contacts": {"type": "object", "required": ["billing"]}}}}
+          },
+          {
+            "if": {"required": ["unmanaged_contacts"], "properties": {"unmanaged_contacts": {"contains": {"const": "security"}}}},
+            "then": {"not": {"required": ["contacts"], "properties": {"contacts": {"type": "object", "required": ["security"]}}}}
+          },
+          {
+            "if": {"required": ["unmanaged_contacts"], "properties": {"unmanaged_contacts": {"contains": {"const": "operations"}}}},
+            "then": {"not": {"required": ["contacts"], "properties": {"contacts": {"type": "object", "required": ["operations"]}}}}
+          }
+        ]
       }
     },
     "organization": {
@@ -32,6 +60,18 @@
       "maxProperties": 1,
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {"$ref": "#/$defs/organization_scope"}
+    },
+    "primary_contact": {
+      "description": "Reusable primary records declared as named blocks in contacts.hcl.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/primary_contact"}
+    },
+    "alternate_contact": {
+      "description": "Reusable alternate records declared as named blocks in contacts.hcl.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/alternate_contact"}
     },
     "managed_group": {
       "description": "Optional groups whose direct membership the platform owner manages in the native IAM Identity Center directory. Other groups can be referenced directly in access blocks.",
@@ -81,8 +121,68 @@
       "properties": {
         "accounts": {"description": "Registered aliases expected immediately below this node. Each physical account has at most one declared placement. Core verifies placement against AWS.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
         "access": {"description": "Permission sets inherited by eligible accounts in this scope and its descendants.", "$ref": "#/$defs/access"},
+        "primary_contact": {"description": "Default primary record by label in contacts.hcl.", "$ref": "#/$defs/name"},
+        "contacts": {"description": "Default alternate records by role and label in contacts.hcl.", "$ref": "#/$defs/alternate_defaults"},
         "ou": {"description": "Child OUs keyed by exact AWS name under this parent.", "type": "object", "propertyNames": {"$ref": "#/$defs/exact_access_name"}, "additionalProperties": {"$ref": "#/$defs/organization_scope"}}
       }
+    },
+    "alternate_defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "billing": {"description": "Billing default by registry label.", "$ref": "#/$defs/name"},
+        "security": {"description": "Security default by registry label.", "$ref": "#/$defs/name"},
+        "operations": {"description": "Operations default by registry label.", "$ref": "#/$defs/name"}
+      }
+    },
+    "alternate_overrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "billing": {"description": "Complete billing override by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/alternate_contact"}]},
+        "security": {"description": "Complete security override by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/alternate_contact"}]},
+        "operations": {"description": "Complete operations override by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/alternate_contact"}]}
+      }
+    },
+    "primary_contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "full_name": {"description": "Full name.", "type": "string", "minLength": 1, "maxLength": 50},
+        "phone": {"description": "International phone number, starting with a plus sign.", "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[+][0-9 ()-]+$"},
+        "company_name": {"description": "Company name, if any.", "type": "string", "minLength": 1, "maxLength": 50},
+        "website_url": {"description": "Website URL, if any.", "type": "string", "minLength": 1, "maxLength": 256},
+        "address": {"description": "Complete mailing address.", "$ref": "#/$defs/contact_address"}
+      },
+      "required": ["full_name", "phone", "address"]
+    },
+    "contact_address": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "line1": {"description": "First address line.", "type": "string", "minLength": 1, "maxLength": 60},
+        "line2": {"description": "Second address line, if any.", "type": "string", "minLength": 1, "maxLength": 60},
+        "line3": {"description": "Third address line, if any.", "type": "string", "minLength": 1, "maxLength": 60},
+        "city": {"description": "City.", "type": "string", "minLength": 1, "maxLength": 50},
+        "postal_code": {"description": "Postal code.", "type": "string", "minLength": 1, "maxLength": 20},
+        "country_code": {"description": "Uppercase ISO 3166-1 alpha-2 country code.", "type": "string", "pattern": "^[A-Z]{2}$", "maxLength": 2},
+        "state_or_region": {"description": "State or region. Required for US, CA, GB, DE, JP, IN and BR.", "type": "string", "minLength": 1, "maxLength": 50},
+        "district_or_county": {"description": "District or county, if any.", "type": "string", "minLength": 1, "maxLength": 50}
+      },
+      "required": ["line1", "city", "postal_code", "country_code"],
+      "if": {"properties": {"country_code": {"enum": ["US", "CA", "GB", "DE", "JP", "IN", "BR"]}}},
+      "then": {"required": ["state_or_region"]}
+    },
+    "alternate_contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"description": "Contact name.", "type": "string", "minLength": 1, "maxLength": 64},
+        "title": {"description": "Contact title.", "type": "string", "minLength": 1, "maxLength": 50},
+        "email": {"description": "Contact email address.", "type": "string", "minLength": 1, "maxLength": 254, "pattern": "^[A-Za-z0-9_+=.#|!&-]+@[A-Za-z0-9_.-]+[.][A-Za-z0-9_]+$"},
+        "phone": {"description": "Contact phone number.", "type": "string", "minLength": 1, "maxLength": 25, "pattern": "^[0-9 ()+-]+$"}
+      },
+      "required": ["name", "title", "email", "phone"]
     },
     "access": {
       "description": "Nest an administrator or read_only block once per permission set in each scope. Supply groups, users, or both. Direct and inherited grants add together.",

@@ -2,13 +2,15 @@
 
 Keep your project declaration alongside the code it describes. Set `project` to the label the platform owner assigned in `onboarding`, such as `docs`. The platform owner maintains the repository URL in that enrollment. In a deployment or job, use the exact kind and label granted by the platform. Supply only the pipeline's delegated inputs. An operation with no delegated inputs may have an empty body. In a resource block, your team chooses a logical resource name and `uses` selects a granted offering. [Platform onboarding](platform.md#identify-each-projects-repository)
 
+Account contacts belong to the platform owner. Project HCL cannot set contact records, select defaults or opt an account out of contact management. [Rejected project declaration](../examples/rejected/account-contacts.hcl)
+
 ## Request a private bucket
 
 The reports team needs storage before it has a deployment or job. Its entire declaration names one resource, the offering and the target environment. The logical name `results` identifies this request across retries. [Tested storage-only project](../examples/projects/reports.hcl) · [Platform grant](platform.md#grant-a-private-bucket)
 
 <!-- example: projects/reports.hcl -->
 ```hcl
-contract_version = "0.8.0"
+contract_version = "0.9.0"
 project          = "reports"
 
 resource "results" {
@@ -37,7 +39,7 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.8.0"
+contract_version = "0.9.0"
 project          = "docs"
 
 deployment "publish" {
@@ -54,7 +56,7 @@ The forecast team declares a training job and two deployments. Submitting `train
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.8.0"
+contract_version = "0.9.0"
 project          = "forecast"
 
 job "train" {
