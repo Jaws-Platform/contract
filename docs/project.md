@@ -10,7 +10,7 @@ The reports team needs storage before it has a deployment or job. Its entire dec
 
 <!-- example: projects/reports.hcl -->
 ```hcl
-contract_version = "0.9.0"
+contract_version = "0.10.0"
 project          = "reports"
 
 resource "results" {
@@ -39,7 +39,7 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.9.0"
+contract_version = "0.10.0"
 project          = "docs"
 
 deployment "publish" {
@@ -56,7 +56,7 @@ The forecast team declares a training job and two deployments. Submitting `train
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.9.0"
+contract_version = "0.10.0"
 project          = "forecast"
 
 job "train" {

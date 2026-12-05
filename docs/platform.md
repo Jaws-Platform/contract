@@ -8,7 +8,7 @@ Start with the platform entry file in your protected platform repository. Each r
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.9.0"
+contract_version = "0.10.0"
 tooling_account  = "tooling"
 registries       = ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
 ```
@@ -297,11 +297,26 @@ The project guide follows an allowed request and shows why four declarations are
 
 ## Give a repository its site
 
-1. Define the site URL and list the exact files the publisher owns. Here, `product-docs` owns `index.html` and `assets/site.css`. The staff handbook has its own site and audience. [Site registry](../examples/platform/registries/sites.hcl)
+1. Define the site URL and set `owned_files`, `owned_globs`, or both. Here, `product-docs` owns the exact keys `index.html` and `assets/site.css`. The staff handbook has its own site and audience. [Site registry](../examples/platform/registries/sites.hcl)
 2. Offer the `public-site` pipeline with the built-in `site-publish` workload. Its only delegated input is `directory`. [Pipeline registry](../examples/platform/registries/pipelines.hcl)
 3. Bind `deployments.publish.pipeline = "public-site"` and `site = "product-docs"` in the docs enrollment. The handbook enrollment binds its own `publish` operation to its private pipeline and site. [Onboarding registry](../examples/platform/registries/onboarding.hcl)
 
-The docs team can now select its build directory. A file outside the ownership list stays protected. A project that tries to change the bound site is rejected. [Project guide](project.md#publish-the-docs-site)
+The docs team can now select its build directory. A file outside the ownership rules stays protected. A project that tries to change the bound site is rejected. [Project guide](project.md#publish-the-docs-site)
+
+### Whole directories and generated asset names
+
+Use `owned_globs = ["**"]` for a site with a dedicated destination directory or origin prefix. Globs match canonical, slash-separated paths relative to the publish directory. A single `*` matches within one segment, so `assets/*.css` matches `assets/main.css`. A whole `**` segment matches any number of segments, including zero. `assets/**` also matches `assets/css/main.css`. Keep `owned_files` for literal paths. An exact key continues to use its existing ownership rules when it also matches a glob.
+
+<!-- example: site-ownership/sites.hcl -->
+```hcl
+site "docs-with-own-origin" {
+  url         = "https://docs.example.com/"
+  owned_globs = ["**"]
+}
+```
+<!-- end example -->
+
+A glob authorizes creating a matching build key. Updating or removing an existing wildcard match requires its recorded digest from the previous verified publication. An existing matching object that appears only at the destination stays in place. A new build that collides with an unrecorded object, or a recorded object whose bytes have changed, must report a conflict. A publisher must reject an empty artifact under wildcard ownership. Keep the ownership record in a protected operator store and seed an existing site from its verified release. [Wildcard example](../examples/site-ownership/sites.hcl)
 
 ## Bind named jobs and deployments
 

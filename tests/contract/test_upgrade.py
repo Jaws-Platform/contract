@@ -276,3 +276,26 @@ class UpgradeFromV080(ReleasedFixtures):
             with self.subTest(field=field):
                 candidate = dict(self.previous_platform, **{field: self.current_platform[field]})
                 self.assertFalse(self.old_platform_schema.is_valid(candidate))
+
+
+class UpgradeFromV090(ReleasedFixtures):
+    tag = "v0.9.0"
+
+    def test_version_only_upgrade_preserves_declared_ownership(self):
+        self.old_platform_schema.validate(self.previous_platform)
+        upgraded = dict(self.previous_platform, contract_version=self.version)
+        self.platform_schema.validate(upgraded)
+        self.assertEqual(upgraded, self.current_platform)
+        for path in sorted((self.previous_examples / "projects").glob("*.hcl")):
+            with self.subTest(project=path.stem):
+                kinds = ["deployment", "job", "resource"]
+                old = read_fixture(path, kinds)
+                self.old_project_schema.validate(old)
+                new = dict(old, contract_version=self.version)
+                self.project_schema.validate(new)
+                self.assertEqual(new, read_fixture(EXAMPLES / "projects" / path.name, kinds))
+
+    def test_old_reader_rejects_wildcards(self):
+        hub = deepcopy(self.previous_platform)
+        hub["site"]["product-docs"]["owned_globs"] = ["**"]
+        self.assertFalse(self.old_platform_schema.is_valid(hub))

@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.9.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.10.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.9.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.10.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -129,8 +129,9 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
 | `url` | yes | string, format `uri`, matches `^https://[^\s/?#@]+(?:/[^\s?#]*)?$`, excludes pattern `\s` | The usual HTTPS site address displayed in the local preview. |
-| `owned_files` | yes | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f]\|(?:^\|/)\.{1,2}(?:/\|$)`, distinct items | Exact keys this publisher may add, overwrite or propose to remove. Missing entries remain protected. |
-| `immutable_paths` | no | list of string, min length `1`, distinct items | Cache-policy patterns for site assets. The owned_files list controls file ownership. |
+| `owned_files` | no | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f]\|(?:^\|/)\.{1,2}(?:/\|$)`, distinct items | Exact keys this publisher may add, overwrite or propose to remove. Other keys follow any configured owned_globs. |
+| `owned_globs` | no | list of string, matches `^(?=.*\*)[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f?\[\]]\|(?:^\|/)\.{1,2}(?:/\|$)\|(?:^\|/)(?:[^/]+\*\*[^/]*\|\*\*[^/]+)(?:/\|$)`, min items `1`, distinct items | Relative file-key globs for site publishing. A single * stays within a path segment and ** matches zero or more segments. Specify owned_files or owned_globs, or both. |
+| `immutable_paths` | no | list of string, min length `1`, distinct items | Cache-policy patterns for site assets. The ownership fields control file ownership. |
 | `audience` | no | list of string, min length `1`, min items `1`, distinct items | Identities or groups permitted to access a private site. |
 | `mounts` | no | map from [name](#name) to object | Named document sources available to the site. |
 | `mounts.<label>.source` | yes | string, min length `1` | Identifier of the mounted document source. |
