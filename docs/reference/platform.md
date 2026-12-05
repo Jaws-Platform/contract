@@ -129,8 +129,8 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
 | `url` | yes | string, format `uri`, matches `^https://[^\s/?#@]+(?:/[^\s?#]*)?$`, excludes pattern `\s` | The usual HTTPS site address displayed in the local preview. |
-| `owned_files` | no | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f]\|(?:^\|/)\.{1,2}(?:/\|$)`, distinct items | Exact keys this publisher may add, overwrite or propose to remove. Other keys follow any configured owned_globs. |
-| `owned_globs` | no | list of string, matches `^(?=.*\*)[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f?\[\]]\|(?:^\|/)\.{1,2}(?:/\|$)\|(?:^\|/)(?:[^/]+\*\*[^/]*\|\*\*[^/]+)(?:/\|$)`, min items `1`, distinct items | Relative file-key globs for site publishing. A single * stays within a path segment and ** matches zero or more segments. Specify owned_files or owned_globs, or both. |
+| `owned_files` | no | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f]\|(?:^\|/)\.{1,2}(?:/\|$)`, distinct items | Exact keys this publisher may add, overwrite or propose to remove. Other keys follow any configured owned_paths. |
+| `owned_paths` | no | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f?\[\]]\|(?:^\|/)\.{1,2}(?:/\|$)\|(?:^\|/)(?:[^/]+\*\*[^/]*\|\*\*[^/]+)(?:/\|$)`, min items `1`, distinct items | Exact relative paths and wildcard patterns within the publish directory. A single * stays within one segment and ** matches zero or more segments. Set owned_paths, owned_files, or both. |
 | `immutable_paths` | no | list of string, min length `1`, distinct items | Cache-policy patterns for site assets. The ownership fields control file ownership. |
 | `audience` | no | list of string, min length `1`, min items `1`, distinct items | Identities or groups permitted to access a private site. |
 | `mounts` | no | map from [name](#name) to object | Named document sources available to the site. |

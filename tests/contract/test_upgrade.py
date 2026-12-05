@@ -297,5 +297,5 @@ class UpgradeFromV090(ReleasedFixtures):
 
     def test_old_reader_rejects_wildcards(self):
         hub = deepcopy(self.previous_platform)
-        hub["site"]["product-docs"]["owned_globs"] = ["**"]
+        hub["site"]["product-docs"]["owned_paths"] = ["**"]
         self.assertFalse(self.old_platform_schema.is_valid(hub))

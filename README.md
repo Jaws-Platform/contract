@@ -59,7 +59,7 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 
 ## Upgrade from 0.9.0
 
-Update the platform and project version fields to `"0.10.0"` together. Existing `owned_files` lists and project inputs keep their meaning. A site can opt into `owned_globs` after its publisher can track a verified previous deployment. [Wildcard ownership](docs/platform.md#whole-directories-and-generated-asset-names) · [Upgrade checks](tests/contract/test_upgrade.py)
+Update the platform and project version fields to `"0.10.0"` together. Existing `owned_files` lists and project inputs keep their meaning. A site can opt into `owned_paths` after its publisher can track a verified previous deployment. [Wildcard ownership](docs/platform.md#whole-directories-and-generated-asset-names) · [Upgrade checks](tests/contract/test_upgrade.py)
 
 ## Upgrade from 0.8.0
 

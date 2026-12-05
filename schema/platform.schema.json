@@ -242,21 +242,21 @@
         "owned_files": {
           "type": "array",
           "uniqueItems": true,
-          "description": "Exact keys this publisher may add, overwrite or propose to remove. Other keys follow any configured owned_globs.",
+          "description": "Exact keys this publisher may add, overwrite or propose to remove. Other keys follow any configured owned_paths.",
           "items": {
             "type": "string",
             "pattern": "^[^/]+(?:/[^/]+)*$",
             "not": {"pattern": "[\\\\\\u0000-\\u001f\\u007f]|(?:^|/)\\.{1,2}(?:/|$)"}
           }
         },
-        "owned_globs": {
+        "owned_paths": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "description": "Relative file-key globs for site publishing. A single * stays within a path segment and ** matches zero or more segments. Specify owned_files or owned_globs, or both.",
+          "description": "Exact relative paths and wildcard patterns within the publish directory. A single * stays within one segment and ** matches zero or more segments. Set owned_paths, owned_files, or both.",
           "items": {
             "type": "string",
-            "pattern": "^(?=.*\\*)[^/]+(?:/[^/]+)*$",
+            "pattern": "^[^/]+(?:/[^/]+)*$",
             "not": {
               "pattern": "[\\\\\\u0000-\\u001f\\u007f?\\[\\]]|(?:^|/)\\.{1,2}(?:/|$)|(?:^|/)(?:[^/]+\\*\\*[^/]*|\\*\\*[^/]+)(?:/|$)"
             }
@@ -286,7 +286,7 @@
         }
       },
       "required": ["url"],
-      "anyOf": [{"required": ["owned_files"]}, {"required": ["owned_globs"]}]
+      "anyOf": [{"required": ["owned_files"]}, {"required": ["owned_paths"]}]
     },
     "resource_type": {
       "type": "object",

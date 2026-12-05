@@ -495,7 +495,7 @@ class PublicExamples(unittest.TestCase):
         pipeline = self.platform["pipeline"][entry["deployments"]["publish"]["pipeline"]]
         self.assertEqual(operation["inputs"].keys() - set(pipeline["project_inputs"]), {"site"})
 
-    def test_site_wildcards_are_relative_and_opt_in(self):
+    def test_owned_paths_accept_relative_literals_and_wildcards(self):
         sample = read_fixture(EXAMPLES / "site-ownership" / "sites.hcl", ["site"])
         self.platform_schema.validate(dict(self.platform, **sample))
         site = sample["site"]["docs-with-own-origin"]
@@ -506,14 +506,15 @@ class PublicExamples(unittest.TestCase):
         for fields in (
             {"owned_files": []},
             {"owned_files": ["assets/literal*.js"]},
-            {"owned_globs": ["assets/**", "*.html", "images/*/small-*.jpg"], "owned_files": ["feed.xml"]},
+            {"owned_paths": ["index.html"]},
+            {"owned_paths": ["index.html", "assets/**", "*.html", "images/*/small-*.jpg"], "owned_files": ["feed.xml"]},
         ):
             with self.subTest(valid=fields):
                 self.assertTrue(accepts(fields))
 
         self.assertFalse(accepts({}))
-        for globs in ([], ["**", "**"], ["index.html"], ["/assets/**"], ["assets//**"],
-                      ["assets/**/"], ["../**"], ["./**"], ["assets\\**"], ["assets/*\n"],
-                      ["assets/**.js"], ["assets/a**"], ["assets/***"], ["assets/*[ab]"], ["assets/*?"]):
-            with self.subTest(invalid=globs):
-                self.assertFalse(accepts({"owned_globs": globs}))
+        for paths in ([], [""], ["**", "**"], ["/assets/**"], ["assets//**"], ["assets/**/"],
+                      ["../**"], ["./**"], ["assets\\**"], ["assets/*\n"], ["assets/**.js"],
+                      ["assets/a**"], ["assets/***"], ["assets/*[ab]"], ["assets/*?"]):
+            with self.subTest(invalid=paths):
+                self.assertFalse(accepts({"owned_paths": paths}))
