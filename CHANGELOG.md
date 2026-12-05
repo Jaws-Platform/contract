@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/Jaws-Platform/contract/compare/v0.9.0...v0.10.0) (2026-12-05)
+
+
+### Features
+
+* **schema:** default site ownership to the bound publish directory ([db03ba9](https://github.com/Jaws-Platform/contract/commit/db03ba9712a7b2e1fa8d67a5b13d6a63b8b2f4ae))
+
 ## [0.9.0](https://github.com/Jaws-Platform/contract/compare/v0.8.0...v0.9.0) (2026-12-05)
 
 
