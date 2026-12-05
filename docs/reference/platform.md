@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.8.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.9.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,13 +8,18 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.8.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.9.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
-| `registries` | no | list of one of `accounts`, `organizations`, `identities`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
+| `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
 | `account.<label>.aws_account_id` | yes | string, max length `12`, matches `^[0-9]{12}$` | Twelve-digit identifier of an existing AWS account. |
 | `account.<label>.access` | no | [access](#access) | Additional workforce grants on this registered member account alone. |
+| `account.<label>.primary_contact` | no | [name](#name) or [primary_contact](#primary_contact) | Complete primary override, by registry label or inline record. |
+| `account.<label>.contacts` | no | one of `inherit`, `unmanaged` or [alternate_overrides](#alternate_overrides) | Alternate overrides by role. Omission and inherit select defaults for verified members. Set inherit to opt the management account into organization defaults. Set unmanaged to preserve all four live records. |
+| `account.<label>.unmanaged_contacts` | no | list of one of `primary`, `billing`, `security`, `operations`, distinct items | Roles whose live AWS record should be preserved and whose JAWS ownership should be released if held. |
 | `organization` | no | map from [name](#name) to [organization_scope](#organization_scope) | One locally named, verified AWS organization. Grants here cover all its active, registered member accounts. |
+| `primary_contact` | no | map from [name](#name) to [primary_contact](#primary_contact) | Reusable primary records declared as named blocks in contacts.hcl. |
+| `alternate_contact` | no | map from [name](#name) to [alternate_contact](#alternate_contact) | Reusable alternate records declared as named blocks in contacts.hcl. |
 | `managed_group` | no | map from [name](#name) to [managed_group](#managed_group) | Optional groups whose direct membership the platform owner manages in the native IAM Identity Center directory. Other groups can be referenced directly in access blocks. |
 | `profile` | no | map from [name](#name) to [profile](#profile) |  |
 | `pipeline` | no | map from [name](#name) to [pipeline](#pipeline) |  |
@@ -36,7 +41,57 @@ Exact directory name or OU path segment. Interior spaces are allowed. Leading or
 | --- | --- | --- | --- |
 | `accounts` | no | list of [name](#name), distinct items | Registered aliases expected immediately below this node. Each physical account has at most one declared placement. Core verifies placement against AWS. |
 | `access` | no | [access](#access) | Permission sets inherited by eligible accounts in this scope and its descendants. |
+| `primary_contact` | no | [name](#name) | Default primary record by label in contacts.hcl. |
+| `contacts` | no | [alternate_defaults](#alternate_defaults) | Default alternate records by role and label in contacts.hcl. |
 | `ou` | no | map from [exact_access_name](#exact_access_name) to [organization_scope](#organization_scope) | Child OUs keyed by exact AWS name under this parent. |
+
+## alternate_defaults
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `billing` | no | [name](#name) | Billing default by registry label. |
+| `security` | no | [name](#name) | Security default by registry label. |
+| `operations` | no | [name](#name) | Operations default by registry label. |
+
+## alternate_overrides
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `billing` | no | [name](#name) or [alternate_contact](#alternate_contact) | Complete billing override by registry label or inline record. |
+| `security` | no | [name](#name) or [alternate_contact](#alternate_contact) | Complete security override by registry label or inline record. |
+| `operations` | no | [name](#name) or [alternate_contact](#alternate_contact) | Complete operations override by registry label or inline record. |
+
+## primary_contact
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `full_name` | yes | string, min length `1`, max length `50` | Full name. |
+| `phone` | yes | string, min length `1`, max length `20`, matches `^[+][0-9 ()-]+$` | International phone number, starting with a plus sign. |
+| `company_name` | no | string, min length `1`, max length `50` | Company name, if any. |
+| `website_url` | no | string, min length `1`, max length `256` | Website URL, if any. |
+| `address` | yes | [contact_address](#contact_address) | Complete mailing address. |
+
+## contact_address
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `line1` | yes | string, min length `1`, max length `60` | First address line. |
+| `line2` | no | string, min length `1`, max length `60` | Second address line, if any. |
+| `line3` | no | string, min length `1`, max length `60` | Third address line, if any. |
+| `city` | yes | string, min length `1`, max length `50` | City. |
+| `postal_code` | yes | string, min length `1`, max length `20` | Postal code. |
+| `country_code` | yes | string, max length `2`, matches `^[A-Z]{2}$` | Uppercase ISO 3166-1 alpha-2 country code. |
+| `state_or_region` | no | string, min length `1`, max length `50` | State or region. Required for US, CA, GB, DE, JP, IN and BR. |
+| `district_or_county` | no | string, min length `1`, max length `50` | District or county, if any. |
+
+## alternate_contact
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `name` | yes | string, min length `1`, max length `64` | Contact name. |
+| `title` | yes | string, min length `1`, max length `50` | Contact title. |
+| `email` | yes | string, min length `1`, max length `254`, matches `^[A-Za-z0-9_+=.#\|!&-]+@[A-Za-z0-9_.-]+[.][A-Za-z0-9_]+$` | Contact email address. |
+| `phone` | yes | string, min length `1`, max length `25`, matches `^[0-9 ()+-]+$` | Contact phone number. |
 
 ## access
 

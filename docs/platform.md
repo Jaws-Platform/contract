@@ -8,9 +8,9 @@ Start with the platform entry file in your protected platform repository. Each r
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.8.0"
+contract_version = "0.9.0"
 tooling_account  = "tooling"
-registries       = ["accounts", "organizations", "identities", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
+registries       = ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
 ```
 <!-- end example -->
 
@@ -21,13 +21,24 @@ Put an `access` block on the organization, OU or account whose access you are de
 <!-- example: platform/registries/organizations.hcl -->
 ```hcl
 organization "company" {
+  primary_contact = "head-office"
+  contacts = {
+    billing    = "finance"
+    security   = "security-desk"
+    operations = "platform-ops"
+  }
+
   access "read_only" {
     groups = ["Cloud Auditors"]
   }
 
   ou "Workloads" {
+    primary_contact = "field-office"
+    contacts        = { operations = "platform-ops" }
+
     ou "Research" {
       accounts = ["development", "staging"]
+      contacts = { operations = "research-ops" }
 
       access "administrator" {
         groups = ["Research Operators"]
@@ -45,6 +56,7 @@ Organization grants cover every verified, active, registered member account, inc
 # Fictional account IDs for this example.
 account "tooling" {
   aws_account_id = "111111111111"
+  contacts       = "unmanaged"
 }
 
 account "development" {
@@ -53,14 +65,31 @@ account "development" {
 
 account "staging" {
   aws_account_id = "444444444444"
+  contacts       = "inherit"
 }
 
 account "production" {
-  aws_account_id = "333333333333"
+  aws_account_id     = "333333333333"
+  primary_contact    = "field-office"
+  unmanaged_contacts = ["operations"]
+
+  contacts = {
+    billing = {
+      name  = "Production Finance"
+      title = "Billing Operations"
+      email = "production-finance@example.org"
+      phone = "+1 202 555 0105"
+    }
+  }
 
   access "read_only" {
     users = ["reviewer@example.org"]
   }
+}
+
+account "management" {
+  aws_account_id = "555555555555"
+  contacts       = "inherit"
 }
 ```
 <!-- end example -->
@@ -88,6 +117,69 @@ JAWS must preview creation or explicit adoption before managing the complete ros
 Adding another analyst to Research Operators changes one group membership. The existing group assignments give that person administrator in development and staging. The preview should name those accounts, the permission set and the source OU even when the assignment diff is empty. Show direct and inherited access separately by source, and keep every source when several grants produce one physical assignment. Removing a direct grant can leave a group grant in effect.
 
 Resolve names to stable IDs and compare declared membership, verified placement and actual assignments with the last reviewed customer-owned state. A group can also grant access to other accounts or applications. Identify those effects before changing a roster and hold a change whose impact the owner cannot verify. Recheck the evidence before apply. Preserve external assignments, management-account access, independent recovery and V1 permission-set durations during adoption. Existing AWS sessions can remain valid until expiry. Only an owner-authorized workflow may change rosters or assignments. [AWS session lifetime](https://docs.aws.amazon.com/singlesignon/latest/userguide/authconcept.html)
+
+## Manage AWS account contacts
+
+Add `"contacts"` to `registries` to load the protected platform’s `registries/contacts.hcl`. Keep named `primary_contact` and `alternate_contact` blocks together in that file. The primary record contains the full name, phone and mailing address. Each alternate record contains the name, title, email and phone. A primary contact is separate from the root sign-in email. Use the matching record kind whenever you refer to a label. A missing or wrong-kind label blocks the configuration. [Contact registry](../examples/platform/registries/contacts.hcl) · [Primary fields](https://docs.aws.amazon.com/accounts/latest/APIReference/API_ContactInformation.html) · [Alternate fields](https://docs.aws.amazon.com/accounts/latest/APIReference/API_PutAlternateContact.html)
+
+An organization or OU selects named defaults with `primary_contact = "head-office"` and `contacts = { billing = "finance" }`. A registered member inherits each role independently from the nearest declaring OU in its verified ancestry, then the organization. The member can omit `contacts` or set `contacts = "inherit"`. Its `contacts` map can override any alternate role while retaining inheritance for the remaining roles. Its separate `primary_contact` field overrides primary. Each override selects a complete named record or supplies a complete inline record. Removing an override reveals the applicable default. Empty selections with no applicable record leave that role unmanaged. [Organization and nested OU defaults](../examples/platform/registries/organizations.hcl)
+
+<!-- example: platform/registries/accounts.hcl -->
+```hcl
+# Fictional account IDs for this example.
+account "tooling" {
+  aws_account_id = "111111111111"
+  contacts       = "unmanaged"
+}
+
+account "development" {
+  aws_account_id = "222222222222"
+}
+
+account "staging" {
+  aws_account_id = "444444444444"
+  contacts       = "inherit"
+}
+
+account "production" {
+  aws_account_id     = "333333333333"
+  primary_contact    = "field-office"
+  unmanaged_contacts = ["operations"]
+
+  contacts = {
+    billing = {
+      name  = "Production Finance"
+      title = "Billing Operations"
+      email = "production-finance@example.org"
+      phone = "+1 202 555 0105"
+    }
+  }
+
+  access "read_only" {
+    users = ["reviewer@example.org"]
+  }
+}
+
+account "management" {
+  aws_account_id = "555555555555"
+  contacts       = "inherit"
+}
+```
+<!-- end example -->
+
+| Account and verified placement | Primary | Billing | Security | Operations |
+| --- | --- | --- | --- | --- |
+| Development at `Workloads/Research`, implicit inheritance | `field-office` from Workloads | `finance` from organization | `security-desk` from organization | `research-ops` from Research |
+| Staging at `Workloads/Research`, explicit inheritance | `field-office` from Workloads | `finance` from organization | `security-desk` from organization | `research-ops` from Research |
+| Production at the organization root | `field-office` selected on the account | Inline record on the account | `security-desk` from organization | Preserve live value |
+| Tooling with `contacts = "unmanaged"` | Preserve live value | Preserve live value | Preserve live value | Preserve live value |
+| Verified management account with `contacts = "inherit"` | `head-office` from organization | `finance` from organization | `security-desk` from organization | `platform-ops` from organization |
+
+The executor identifies the management account from AWS. It receives organization defaults only with `contacts = "inherit"`. Explicit account overrides can select individual management-account records. OUs supply defaults to verified members. An account without verified organization membership receives no inherited contacts. The executor must hold an affected account when organization or placement verification fails or a declared placement disagrees with AWS. A move confirmed in AWS may change defaults.
+
+Use `contacts = "unmanaged"` to preserve all four AWS contacts. Use `unmanaged_contacts` with any distinct roles from `primary`, `billing`, `security` and `operations` to preserve just those records. Reject an override of a role listed in `unmanaged_contacts`. Reject `contacts = "unmanaged"` when paired with `primary_contact` or any `unmanaged_contacts` list. If a previously owned role becomes unmanaged through an opt-out or the loss of its last applicable declaration, release ownership and preserve its live AWS value. Deleting an alternate contact requires a separate operation.
+
+A selected primary record replaces the whole record. An omitted optional field that has a live value is a proposed clear. The executor must qualify clear behavior with AWS readback before enabling clears. The protected preview must show the verified account ID, the source and exact field changes for each role, and distinct adoption and release actions. Review all affected accounts when a default or verified placement changes. Only an owner-authorized apply through a supporting executor can change live contacts. Complete any applicable V1 single-writer ownership handoff and preserve independent recovery access. Store real values and detailed previews in the protected owner workspace. [Contact conformance](../tests/contract/test_contacts.py) · [Project-side denial](../examples/rejected/account-contacts.hcl)
 
 ## Identify each project's repository
 

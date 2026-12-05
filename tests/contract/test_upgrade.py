@@ -8,6 +8,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
+from test_contacts import selected_contacts
+from test_workforce import org_scopes
+
 from test_examples import (EXAMPLES, ROOT, conflicting_stage_bindings, read_fixture, read_platform,
                            resource_denial, validator)
 
@@ -196,13 +199,27 @@ class UpgradeFromV060(NamedOperationUpgrade, ReleasedFixtures):
         self.assertEqual(self.current_platform["onboarding"]["cost-reports"], old)
 
 
+def without_contacts(platform):
+    """Remove the optional v0.9.0 example additions for historical comparisons."""
+    platform = deepcopy(platform)
+    platform["registries"].remove("contacts")
+    del platform["primary_contact"], platform["alternate_contact"], platform["account"]["management"]
+    scopes = list(platform["account"].values())
+    for root in platform["organization"].values():
+        scopes.extend(node for _, node in org_scopes(root))
+    for scope in scopes:
+        for field in ("primary_contact", "contacts", "unmanaged_contacts"):
+            scope.pop(field, None)
+    return platform
+
+
 class UpgradeFromV070(ReleasedFixtures):
     tag = "v0.7.0"
 
     def test_version_only_upgrade_keeps_existing_platform_and_project_grants(self):
         upgraded = dict(self.previous_platform, contract_version=self.version)
         self.platform_schema.validate(upgraded)
-        current = deepcopy(self.current_platform)
+        current = without_contacts(self.current_platform)
         for kind in ("organization", "managed_group"):
             del current[kind]
         for registry in ("organizations", "identities"):
@@ -226,7 +243,36 @@ class UpgradeFromV070(ReleasedFixtures):
         for field, expected in (("account", "access"), ("organization", "organization"),
                                 ("managed_group", "managed_group")):
             with self.subTest(field=field):
-                hub = dict(self.previous_platform, **{field: self.current_platform[field]})
+                hub = dict(self.previous_platform, **{field: without_contacts(self.current_platform)[field]})
                 errors = list(self.old_platform_schema.iter_errors(hub))
                 self.assertEqual(len(errors), 1)
                 self.assertIn(expected, errors[0].message)
+
+
+class UpgradeFromV080(ReleasedFixtures):
+    tag = "v0.8.0"
+
+    def test_version_only_upgrade_preserves_policy_and_selects_no_contacts(self):
+        self.old_platform_schema.validate(self.previous_platform)
+        upgraded = dict(self.previous_platform, contract_version=self.version)
+        self.platform_schema.validate(upgraded)
+        self.assertEqual(upgraded, without_contacts(self.current_platform))
+        for alias, path in (("production", ()), ("tooling", ("Other",)), ("development", ("Workloads", "Research")),
+                            ("staging", ("Workloads", "Research"))):
+            with self.subTest(alias=alias):
+                self.assertEqual(selected_contacts(upgraded, alias, path), {})
+        self.assertEqual(selected_contacts(upgraded, "tooling", (), management=True), {})
+        for path in sorted((self.previous_examples / "projects").glob("*.hcl")):
+            with self.subTest(project=path.stem):
+                kinds = ["deployment", "job", "resource"]
+                old = read_fixture(path, kinds)
+                self.old_project_schema.validate(old)
+                new = dict(old, contract_version=self.version)
+                self.project_schema.validate(new)
+                self.assertEqual(new, read_fixture(EXAMPLES / "projects" / path.name, kinds))
+
+    def test_old_reader_rejects_contact_fields_at_its_own_version(self):
+        for field in ("account", "organization", "primary_contact", "alternate_contact", "registries"):
+            with self.subTest(field=field):
+                candidate = dict(self.previous_platform, **{field: self.current_platform[field]})
+                self.assertFalse(self.old_platform_schema.is_valid(candidate))
