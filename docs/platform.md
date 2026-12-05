@@ -297,7 +297,7 @@ The project guide follows an allowed request and shows why four declarations are
 
 ## Give a repository its site
 
-1. Define the site URL and set `owned_files`, `owned_paths`, or both. Here, `product-docs` owns the exact keys `index.html` and `assets/site.css`. The staff handbook has its own site and audience. [Site registry](../examples/platform/registries/sites.hcl)
+1. Define the site URL. Add ownership limits if needed. Here, `product-docs` owns the exact keys `index.html` and `assets/site.css`. The staff handbook has its own site and audience. [Site registry](../examples/platform/registries/sites.hcl)
 2. Offer the `public-site` pipeline with the built-in `site-publish` workload. Its only delegated input is `directory`. [Pipeline registry](../examples/platform/registries/pipelines.hcl)
 3. Bind `deployments.publish.pipeline = "public-site"` and `site = "product-docs"` in the docs enrollment. The handbook enrollment binds its own `publish` operation to its private pipeline and site. [Onboarding registry](../examples/platform/registries/onboarding.hcl)
 
@@ -305,18 +305,17 @@ The docs team can now select its build directory. A file outside the ownership r
 
 ### Whole directories and generated asset names
 
-Use `owned_paths = ["**"]` for a site with a dedicated destination directory or origin prefix. The build supplies the files. This list limits which destination paths the publisher can manage. It accepts both literal paths and wildcards, as in `["index.html", "assets/**"]`. Paths are canonical and relative to the bound destination. A single `*` matches within one segment, so `assets/*.css` matches `assets/main.css`. A whole `**` segment matches across directories, so `assets/**` also matches `assets/css/main.css`. Legacy `owned_files` entries keep their existing behavior, including when they overlap with `owned_paths`.
+Omit both ownership fields for a site with a dedicated destination directory or origin prefix. The publisher treats that as `owned_paths = ["**"]` within the bound destination. The build supplies the files. Set `owned_paths` to narrow the publisher's scope. The list accepts both literal paths and wildcards, as in `["index.html", "assets/**"]`. Paths are canonical and relative to the bound destination. A single `*` matches within one segment, so `assets/*.css` matches `assets/main.css`. A whole `**` segment matches across directories, so `assets/**` also matches `assets/css/main.css`. Legacy `owned_files` entries keep their existing behavior, including when they overlap with `owned_paths`. An explicit `owned_files = []` on its own grants no keys.
 
 <!-- example: site-ownership/sites.hcl -->
 ```hcl
 site "docs-with-own-origin" {
-  url         = "https://docs.example.com/"
-  owned_paths = ["**"]
+  url = "https://docs.example.com/"
 }
 ```
 <!-- end example -->
 
-The publisher can create a matching key from the build. Updating or removing an existing key governed by `owned_paths` requires its recorded digest from a verified publication. A destination-only key with no ownership record stays in place. A new build that collides with an unrecorded object, or a recorded object whose bytes have changed, must report a conflict. A publisher must reject an empty artifact under `owned_paths`. Core keeps the record in protected storage and updates it after a verified publish. Seed an existing site from its verified release once. [Site ownership example](../examples/site-ownership/sites.hcl)
+With the default or an explicit `owned_paths` rule, the publisher can create a matching key from the build. Updating or removing an existing key requires its recorded digest from a verified publication. A destination-only key with no ownership record stays in place. A new build that collides with an unrecorded object, or a recorded object whose bytes have changed, must report a conflict. A publisher must reject an empty artifact in either case. Core keeps the record in protected storage and updates it after a verified publish. Seed an existing site from its verified release once. [Site ownership example](../examples/site-ownership/sites.hcl)
 
 ## Bind named jobs and deployments
 

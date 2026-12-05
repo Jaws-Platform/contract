@@ -242,7 +242,7 @@
         "owned_files": {
           "type": "array",
           "uniqueItems": true,
-          "description": "Exact keys this publisher may add, overwrite or propose to remove. Other keys follow any configured owned_paths.",
+          "description": "Exact keys this publisher may add, overwrite or propose to remove. An explicit empty list on its own grants no keys. Other keys follow any configured owned_paths.",
           "items": {
             "type": "string",
             "pattern": "^[^/]+(?:/[^/]+)*$",
@@ -253,7 +253,7 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "description": "Exact relative paths and wildcard patterns within the publish directory. A single * stays within one segment and ** matches zero or more segments. Set owned_paths, owned_files, or both.",
+          "description": "Exact relative paths and wildcard patterns within the publish directory. A single * stays within one segment and ** matches zero or more segments. Omitting both owned_paths and owned_files gives the publisher its entire bound publish directory, subject to the ownership record.",
           "items": {
             "type": "string",
             "pattern": "^[^/]+(?:/[^/]+)*$",
@@ -285,8 +285,7 @@
           }
         }
       },
-      "required": ["url"],
-      "anyOf": [{"required": ["owned_files"]}, {"required": ["owned_paths"]}]
+      "required": ["url"]
     },
     "resource_type": {
       "type": "object",

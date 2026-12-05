@@ -299,3 +299,9 @@ class UpgradeFromV090(ReleasedFixtures):
         hub = deepcopy(self.previous_platform)
         hub["site"]["product-docs"]["owned_paths"] = ["**"]
         self.assertFalse(self.old_platform_schema.is_valid(hub))
+
+    def test_whole_directory_default_requires_the_new_contract(self):
+        hub = deepcopy(self.previous_platform)
+        del hub["site"]["product-docs"]["owned_files"]
+        self.assertFalse(self.old_platform_schema.is_valid(hub))
+        self.platform_schema.validate(dict(hub, contract_version=self.version))
