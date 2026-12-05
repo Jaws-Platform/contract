@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/Jaws-Platform/contract/compare/v0.8.0...v0.9.0) (2026-12-05)
+
+
+### Features
+
+* **schema:** declare owner-managed aws account contacts ([#21](https://github.com/Jaws-Platform/contract/issues/21)) ([91faaa2](https://github.com/Jaws-Platform/contract/commit/91faaa24908c1b2bc9919fbd88d38dd71a17bb1f))
+
 ## [0.8.0](https://github.com/Jaws-Platform/contract/compare/v0.7.0...v0.8.0) (2026-12-04)
 
 
