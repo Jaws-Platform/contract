@@ -14,13 +14,22 @@ def org_scopes(node, path=()):
         yield from org_scopes(child, (*path, label))
 
 
+def placed_accounts(platform, node):
+    aliases = set(node.get("accounts", []))
+    for name in node.get("applications", []):
+        if name not in platform.get("application", {}):
+            raise ValueError(f"unknown application {name}")
+        aliases.update(platform["application"][name]["environments"].values())
+    return aliases
+
+
 def check_workforce_references(platform):
     """Check the bindings that can be resolved entirely within the protected platform."""
     accounts = platform.get("account", {})
     placements = {}
     for root in platform.get("organization", {}).values():
         for path, node in org_scopes(root):
-            for alias in node.get("accounts", []):
+            for alias in placed_accounts(platform, node):
                 if alias not in accounts:
                     raise ValueError(f"unknown account {alias}")
                 account_id = accounts[alias]["aws_account_id"]
@@ -37,7 +46,7 @@ def grants_for_account(platform, alias, verified_ou_path):
     levels = []
     for org_label, root in platform.get("organization", {}).items():
         for path, node in org_scopes(root):
-            if alias in node.get("accounts", []) and path != verified_ou_path:
+            if alias in placed_accounts(platform, node) and path != verified_ou_path:
                 raise ValueError(f"{alias}: declared placement differs from verified placement")
             if verified_ou_path[:len(path)] == path:
                 levels.append((("organization", org_label, *path), node))

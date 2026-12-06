@@ -6,6 +6,7 @@ import (
 	"io/fs"
 )
 
+//go:embed applications/*.hcl applications/registries/*.hcl
 //go:embed platform/*.hcl platform/registries/*.hcl projects/*.hcl rejected/*.hcl
 var files embed.FS
 

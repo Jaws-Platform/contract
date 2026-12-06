@@ -8,11 +8,97 @@ Start with the platform entry file in your protected platform repository. Each r
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.10.0"
+contract_version = "0.11.0"
 tooling_account  = "tooling"
-registries       = ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "resource_types", "onboarding"]
+registries       = ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "infrastructure", "projects"]
 ```
 <!-- end example -->
+
+## Group projects into applications
+
+An application groups repositories that share regional placement and environment accounts. In this [worked example](../examples/applications/platform.hcl), the datasets and models repositories belong to the same research application. The owner registers the accounts once and references their aliases in the application.
+
+<!-- example: applications/registries/applications.hcl -->
+```hcl
+application "research" {
+  display_name = "Research Lab"
+  description  = "Datasets and modeling tools."
+  homepage     = "https://research.example.org"
+  icon         = "assets/research.svg"
+  tags         = { team = "science" }
+
+  region       = "us-west-2"
+  environments = { dev = "development", prod = "production" }
+}
+
+application "analytics" {
+  region       = "us-west-2"
+  environments = { prod = "production" }
+}
+```
+<!-- end example -->
+
+Each project selects its authorized subset of application environments through `targets`. An empty list selects none. Adding an environment to an application never expands a project's target list. The application supplies placement only. A project still needs its own operation or resource grant, identity, quota and any required approval. A standalone project can keep its own `environments` map. Combining a direct mapping with an application or declaring targets without an application is invalid.
+
+<!-- example: applications/registries/projects.hcl -->
+```hcl
+project "datasets" {
+  repository  = "https://git.example.org/science/datasets"
+  application = "research"
+  targets     = ["prod"]
+
+  resource_grants = {
+    "s3-bucket" = {
+      infrastructure       = ["private-bucket"]
+      environments         = ["prod"]
+      max_per_project      = 1
+      allowed_names        = ["inputs"]
+      approval_required_in = ["prod"]
+    }
+  }
+}
+
+project "models" {
+  repository  = "https://git.example.org/science/models"
+  application = "research"
+  targets     = ["dev"]
+}
+```
+<!-- end example -->
+
+In the repository, `project = "datasets"` selects the owner’s `project "datasets"` block. The owner’s `infrastructure "private-bucket"` block defines one offering. The repository requests it with `uses` in a `resource` block. [Repository declaration](../examples/applications/project.hcl) · [Infrastructure registry](../examples/applications/registries/infrastructure.hcl)
+
+Validate every application environment, including unused ones. Each alias must resolve to a registered account. Across applications and standalone projects, each physical account can serve only one environment label. A regional executor must compare its protected target with the resolved account and region. A conflict requires review before any write. Changes to the application never relocate installed resources. Preserve their recorded bindings and review any migration separately.
+
+### Place applications in an organization
+
+The organization root and each nested OU can list applications as well as explicit accounts. Resolve all the named applications' environment accounts and combine them with the direct list. Here both applications use production, so the Science OU contains two distinct accounts in total.
+
+<!-- example: applications/registries/organizations.hcl -->
+```hcl
+organization "company" {
+  display_name = "Example Company"
+  description  = "Shared engineering and research teams."
+  accounts     = ["tooling"]
+
+  ou "Workloads" {
+    ou "Science" {
+      applications = ["research", "analytics"]
+
+      access "read_only" {
+        groups = ["Science Auditors"]
+      }
+    }
+  }
+}
+```
+<!-- end example -->
+
+A physical account can have one immediate parent. Reject conflicting declarations even through different aliases. For an organization split by stage, omit the application shortcut and list each account under its intended OU. An installation can also omit the organization tree entirely. Verify parentage in AWS and preview affected workforce access and contact inheritance before activation. Declaring placement never authorizes an account move.
+
+### Describe catalog entries
+
+The organization, OUs, accounts, applications, platform projects, infrastructure offerings, sites, compute profiles and pipelines accept optional `display_name`, `description`, `homepage`, `icon` and `tags`. The homepage is an HTTPS link. Treat icon references as inert text. Catalog tags map names to strings. These fields affect presentation only. Keep block labels as stable identifiers, preserve provider tags and never derive permissions from catalog metadata. A managed group's existing `display_name` still identifies the actual directory group.
 
 ## Grant workforce access to AWS accounts
 
@@ -183,23 +269,23 @@ A selected primary record replaces the whole record. An omitted optional field t
 
 ## Identify each project's repository
 
-Use the repository's full HTTPS URL, including the Git host and every group or subgroup in its path. The examples enroll projects on GitHub.com, GitLab.com and a company Git host. The project team refers to its enrollment by the block label, such as `docs`. [Tested onboarding registry](../examples/platform/registries/onboarding.hcl)
+Use the repository's full HTTPS URL, including the Git host and every group or subgroup in its path. The examples enroll projects on GitHub.com, GitLab.com and a company Git host. The project team refers to its enrollment by the block label, such as `docs`. [Tested projects registry](../examples/platform/registries/projects.hcl)
 
-<!-- example: platform/registries/onboarding.hcl -->
+<!-- example: platform/registries/projects.hcl -->
 ```hcl
-onboarding "docs" {
+project "docs" {
   repository  = "https://github.com/example-org/product-docs"
   deployments = { publish = { pipeline = "public-site" } }
   site        = "product-docs"
 }
 
-onboarding "handbook" {
+project "handbook" {
   repository  = "https://gitlab.com/example-org/staff-handbook"
   deployments = { publish = { pipeline = "staff-site" } }
   site        = "staff-handbook"
 }
 
-onboarding "forecast" {
+project "forecast" {
   repository    = "https://git.example.com/engineering/ml/forecast-service"
   jobs          = { train = { pipeline = "model-training" } }
   deployments = {
@@ -210,13 +296,13 @@ onboarding "forecast" {
   image_sources = ["forecast-images"]
 }
 
-onboarding "reports" {
+project "reports" {
   repository   = "https://git.example.org/teams/reports"
   environments = { dev = "development", stage = "staging", prod = "production" }
 
   resource_grants = {
     "s3-bucket" = {
-      resource_types       = ["private-bucket"]
+      infrastructure       = ["private-bucket"]
       environments         = ["dev", "prod"]
       max_per_project      = 2
       allowed_names        = ["results", "archive"]
@@ -225,14 +311,14 @@ onboarding "reports" {
   }
 }
 
-onboarding "cost-reports" {
+project "cost-reports" {
   repository   = "https://git.example.org/teams/cost-reports"
   name_prefix  = "finance"
   environments = { dev = "development", prod = "production" }
 
   resource_grants = {
     "s3-bucket" = {
-      resource_types       = ["private-bucket"]
+      infrastructure       = ["private-bucket"]
       environments         = ["dev", "prod"]
       max_per_project      = 2
       allowed_names        = ["results"]
@@ -253,7 +339,7 @@ The `reports` enrollment above omits `name_prefix`. The `cost-reports` enrollmen
 
 Both teams declare `resource "results"`. The following examples assume a new allocation in the registered production account `333333333333`. [Reports project](../examples/projects/reports.hcl) · [Cost reports project](../examples/projects/cost-reports.hcl) · [Accounts](../examples/platform/registries/accounts.hcl)
 
-| Onboarding | S3 availability | Physical name in preview |
+| Project | S3 availability | Physical name in preview |
 | --- | --- | --- |
 | Prefix omitted | `results` available | `results` |
 | `name_prefix = "finance"` | `finance-results` available | `finance-results` |
@@ -265,11 +351,11 @@ The prefix also applies to new project roles and workers when the platform creat
 
 ## Grant a private bucket
 
-Define the offering under a label your projects can select. The built-in `s3-bucket` kind requires private visibility and retention on removal. Omit `versioning` to enable it by default, or explicitly set it to `true`. The schema rejects `false`. The platform controls encryption, physical naming and access. [Resource types](../examples/platform/registries/resource_types.hcl)
+Define the offering under a label your projects can select. The built-in `s3-bucket` kind requires private visibility and retention on removal. Omit `versioning` to enable it by default, or explicitly set it to `true`. The schema rejects `false`. The platform controls encryption, physical naming and access. [Infrastructure](../examples/platform/registries/infrastructure.hcl)
 
-<!-- example: platform/registries/resource_types.hcl -->
+<!-- example: platform/registries/infrastructure.hcl -->
 ```hcl
-resource_type "private-bucket" {
+infrastructure "private-bucket" {
   kind       = "s3-bucket"
   visibility = "private"
   on_removal = "retain"
@@ -277,7 +363,7 @@ resource_type "private-bucket" {
 ```
 <!-- end example -->
 
-In the onboarding example above, `reports` omits both operation maps. Its `resource_grants["s3-bucket"]` grants creation through the listed offerings in the listed environments. Each list must be nonempty and distinct. Resolve every offering to this kind and every environment through this enrollment to a registered account. A site binding, named operation grant or permission to write objects grants no bucket creation rights.
+In the projects example above, `reports` omits both operation maps. Its `resource_grants["s3-bucket"]` grants creation through the listed offerings in the listed environments. Each list must be nonempty and distinct. Resolve every offering to this kind and every environment through this enrollment to a registered account. A site binding, named operation grant or permission to write objects grants no bucket creation rights.
 
 | Grant field | Effect for the reports team |
 | --- | --- |
@@ -299,7 +385,7 @@ The project guide follows an allowed request and shows why four declarations are
 
 1. Define the site URL. Add ownership limits if needed. Here, `product-docs` owns the exact keys `index.html` and `assets/site.css`. The staff handbook has its own site and audience. [Site registry](../examples/platform/registries/sites.hcl)
 2. Offer the `public-site` pipeline with the built-in `site-publish` workload. Its only delegated input is `directory`. [Pipeline registry](../examples/platform/registries/pipelines.hcl)
-3. Bind `deployments.publish.pipeline = "public-site"` and `site = "product-docs"` in the docs enrollment. The handbook enrollment binds its own `publish` operation to its private pipeline and site. [Onboarding registry](../examples/platform/registries/onboarding.hcl)
+3. Bind `deployments.publish.pipeline = "public-site"` and `site = "product-docs"` in the docs enrollment. The handbook enrollment binds its own `publish` operation to its private pipeline and site. [Projects registry](../examples/platform/registries/projects.hcl)
 
 The docs team can now select its build directory. A file outside the ownership rules stays protected. A project that tries to change the bound site is rejected. [Project guide](project.md#publish-the-docs-site)
 
@@ -321,7 +407,7 @@ With the default or an explicit `owned_paths` rule, the publisher can create a m
 
 Use an exact operation label as the map key. Within one enrollment each label belongs to a single job or deployment. Other projects may reuse the same label. Each entry selects one pipeline of the matching workload kind. Omitting a map grants no operation of that kind. A container deployment also supplies `service`, the key for the owner's installed target. Site deployments continue to resolve the enrollment's `site`.
 
-In the forecast example, `jobs.train` selects the training pipeline. The `release` deployment selects the protected API and its dev-to-prod route. The `release-status` deployment selects a separate status service and its production-only route. Review the resolved pipeline, service and stages whenever an owner edits a grant. Project inputs cannot redirect either deployment to its sibling's service or route. [Mixed enrollment](../examples/platform/registries/onboarding.hcl) · [Project inputs](../examples/projects/forecast.hcl)
+In the forecast example, `jobs.train` selects the training pipeline. The `release` deployment selects the protected API and its dev-to-prod route. The `release-status` deployment selects a separate status service and its production-only route. Review the resolved pipeline, service and stages whenever an owner edits a grant. Project inputs cannot redirect either deployment to its sibling's service or route. [Mixed enrollment](../examples/platform/registries/projects.hcl) · [Project inputs](../examples/projects/forecast.hcl)
 
 Across all enrollments, a service key bound in an overlapping physical account must resolve to the same pipeline and ordered stage/account route. Two independent services in one account may have different routes. The declaration checks the keys and registered accounts. Verifying that two different keys do not alias the same installed physical target requires service installation and worker checks. Those checks and release execution are pending.
 
@@ -341,7 +427,7 @@ profile "gpu-small" {
 
 The `model-training` pipeline includes `gpu-small` in `allowed_profiles` and exposes `profile` in `project_inputs`. It also fixes the readable dataset and writable model location. The project chooses from those grants. [Training pipeline](../examples/platform/registries/pipelines.hcl)
 
-For the same repository, `api-release` specifies dev, the project's acceptance test, 15 minutes of observed health and approval before production. The `forecast` enrollment binds the two stage labels to different accounts and registers the image source. [Release stages](../examples/platform/registries/pipelines.hcl) · [Environment bindings](../examples/platform/registries/onboarding.hcl)
+For the same repository, `api-release` specifies dev, the project's acceptance test, 15 minutes of observed health and approval before production. The `forecast` enrollment binds the two stage labels to different accounts and registers the image source. [Release stages](../examples/platform/registries/pipelines.hcl) · [Environment bindings](../examples/platform/registries/projects.hcl)
 
 Set the complete service route in the ordered `stages` list. A dev experiment or production-only service has one target. Multi-stage routes run forward and end in prod. A three-account service uses dev, stage and prod, with each test, bake or approval attached to its target. The project may supply the delegated acceptance test. Admission and execution must separately verify the service target grant, bind the full route and its policy revision to one submitted digest and check prerequisites before changing each account. Schema conformance demonstrates the policy declaration. It grants no execution authority.
 
