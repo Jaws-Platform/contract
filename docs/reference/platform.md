@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.10.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.11.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,23 +8,29 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.10.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.11.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
-| `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `onboarding`, `resource_types`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
+| `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `projects`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
+| `account.<label>.display_name` | no | [display_name](#display_name) |  |
+| `account.<label>.description` | no | [description](#description) |  |
+| `account.<label>.homepage` | no | [homepage](#homepage) |  |
+| `account.<label>.icon` | no | [icon](#icon) |  |
+| `account.<label>.tags` | no | [tags](#tags) |  |
 | `account.<label>.aws_account_id` | yes | string, max length `12`, matches `^[0-9]{12}$` | Twelve-digit identifier of an existing AWS account. |
 | `account.<label>.access` | no | [access](#access) | Additional workforce grants on this registered member account alone. |
 | `account.<label>.primary_contact` | no | [name](#name) or [primary_contact](#primary_contact) | Complete primary override, by registry label or inline record. |
 | `account.<label>.contacts` | no | one of `inherit`, `unmanaged` or [alternate_overrides](#alternate_overrides) | Alternate overrides by role. Omission and inherit select defaults for verified members. Set inherit to opt the management account into organization defaults. Set unmanaged to preserve all four live records. |
 | `account.<label>.unmanaged_contacts` | no | list of one of `primary`, `billing`, `security`, `operations`, distinct items | Roles whose live AWS record should be preserved and whose JAWS ownership should be released if held. |
+| `application` | no | map from [name](#name) to [application](#application) | Shared workload placement for related repositories. |
 | `organization` | no | map from [name](#name) to [organization_scope](#organization_scope) | One locally named, verified AWS organization. Grants here cover all its active, registered member accounts. |
 | `primary_contact` | no | map from [name](#name) to [primary_contact](#primary_contact) | Reusable primary records declared as named blocks in contacts.hcl. |
 | `alternate_contact` | no | map from [name](#name) to [alternate_contact](#alternate_contact) | Reusable alternate records declared as named blocks in contacts.hcl. |
 | `managed_group` | no | map from [name](#name) to [managed_group](#managed_group) | Optional groups whose direct membership the platform owner manages in the native IAM Identity Center directory. Other groups can be referenced directly in access blocks. |
 | `profile` | no | map from [name](#name) to [profile](#profile) |  |
 | `pipeline` | no | map from [name](#name) to [pipeline](#pipeline) |  |
-| `resource_type` | no | map from [name](#name) to [resource_type](#resource_type) | Platform offerings keyed by the label a project selects in its resource declaration. |
-| `onboarding` | yes | map from [name](#name) to [onboarding](#onboarding) |  |
+| `infrastructure` | no | map from [name](#name) to [infrastructure](#infrastructure) | Platform offerings keyed by the label a project selects in its resource declaration. |
+| `project` | yes | map from [name](#name) to [project](#project) |  |
 | `site` | no | map from [name](#name) to [site](#site) |  |
 
 ## name
@@ -35,10 +41,48 @@ string, matches `^[A-Za-z0-9]`, excludes pattern `[^A-Za-z0-9._-]`
 
 Exact directory name or OU path segment. Interior spaces are allowed. Leading or trailing whitespace, control characters and wildcard characters are invalid.
 
+## display_name
+
+Human-readable label for presentation. The block label remains the identifier.
+
+## description
+
+Short description for catalogs and previews.
+
+## homepage
+
+HTTPS link for display.
+
+## icon
+
+Icon reference for display. Consumers treat it as inert text.
+
+## tags
+
+String labels for catalog search and grouping. These have no effect on infrastructure tags.
+
+## application
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `display_name` | no | [display_name](#display_name) |  |
+| `description` | no | [description](#description) |  |
+| `homepage` | no | [homepage](#homepage) |  |
+| `icon` | no | [icon](#icon) |  |
+| `tags` | no | [tags](#tags) |  |
+| `region` | yes | string, matches `^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$`, excludes pattern `[^a-z0-9-]` | AWS region for new regional workloads in every application environment. |
+| `environments` | yes | map from [name](#name) to [name](#name) | Environment labels mapped to registered account aliases. Each physical account serves one environment label across the platform. |
+
 ## organization_scope
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
+| `display_name` | no | [display_name](#display_name) |  |
+| `description` | no | [description](#description) |  |
+| `homepage` | no | [homepage](#homepage) |  |
+| `icon` | no | [icon](#icon) |  |
+| `tags` | no | [tags](#tags) |  |
+| `applications` | no | list of [name](#name), distinct items | Place the union of these applications' environment accounts directly under this scope, together with any explicit accounts. |
 | `accounts` | no | list of [name](#name), distinct items | Registered aliases expected immediately below this node. Each physical account has at most one declared placement. Core verifies placement against AWS. |
 | `access` | no | [access](#access) | Permission sets inherited by eligible accounts in this scope and its descendants. |
 | `primary_contact` | no | [name](#name) | Default primary record by label in contacts.hcl. |
@@ -119,6 +163,11 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
+| `display_name` | no | [display_name](#display_name) |  |
+| `description` | no | [description](#description) |  |
+| `homepage` | no | [homepage](#homepage) |  |
+| `icon` | no | [icon](#icon) |  |
+| `tags` | no | [tags](#tags) |  |
 | `instance_type` | yes | string, min length `1` | Instance type selected by the platform owner. |
 | `market` | yes | one of `spot`, `on-demand` | Purchase option used for compute. |
 | `max_hours` | yes | integer, minimum `1` | Runtime limit in hours. For training it covers the entire campaign. |
@@ -128,6 +177,11 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
+| `display_name` | no | [display_name](#display_name) |  |
+| `description` | no | [description](#description) |  |
+| `homepage` | no | [homepage](#homepage) |  |
+| `icon` | no | [icon](#icon) |  |
+| `tags` | no | [tags](#tags) |  |
 | `url` | yes | string, format `uri`, matches `^https://[^\s/?#@]+(?:/[^\s?#]*)?$`, excludes pattern `\s` | The usual HTTPS site address displayed in the local preview. |
 | `owned_files` | no | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f]\|(?:^\|/)\.{1,2}(?:/\|$)`, distinct items | Exact keys this publisher may add, overwrite or propose to remove. An explicit empty list on its own grants no keys. Other keys follow any configured owned_paths. |
 | `owned_paths` | no | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f?\[\]]\|(?:^\|/)\.{1,2}(?:/\|$)\|(?:^\|/)(?:[^/]+\*\*[^/]*\|\*\*[^/]+)(?:/\|$)`, min items `1`, distinct items | Exact relative paths and wildcard patterns within the publish directory. A single * stays within one segment and ** matches zero or more segments. Omitting both owned_paths and owned_files gives the publisher its entire bound publish directory, subject to the ownership record. |
@@ -137,10 +191,15 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `mounts.<label>.source` | yes | string, min length `1` | Identifier of the mounted document source. |
 | `mounts.<label>.read_prefixes` | yes | list of string, min length `1`, distinct items | Prefixes the site may read from this source. |
 
-## resource_type
+## infrastructure
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
+| `display_name` | no | [display_name](#display_name) |  |
+| `description` | no | [description](#description) |  |
+| `homepage` | no | [homepage](#homepage) |  |
+| `icon` | no | [icon](#icon) |  |
+| `tags` | no | [tags](#tags) |  |
 | `kind` | yes | `"s3-bucket"` | Built-in resource kind used for grants and shared quota accounting. |
 | `visibility` | yes | `"private"` | The bucket must remain private. |
 | `versioning` | no | `true` | Object versioning is enabled, including when the field is omitted. |
@@ -150,16 +209,23 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `resource_types` | yes | list of [name](#name), min items `1`, distinct items | Offering labels that must resolve to the kind named by the grant. |
+| `infrastructure` | yes | list of [name](#name), min items `1`, distinct items | Offering labels that must resolve to the kind named by the grant. |
 | `environments` | yes | list of [name](#name), min items `1`, distinct items | Environment labels on this enrollment that map to registered accounts. |
 | `max_per_project` | yes | integer, minimum `0` | One ceiling for this project and kind across all offerings and environments. Each in-flight, ready or retained bucket occupies one slot. Zero pauses creation. |
 | `allowed_names` | no | list of [name](#name), min items `1`, distinct items | Exact, case-sensitive logical resource labels. Omission delegates the choice of any valid label. Listing a name reserves no capacity. |
 | `approval_required_in` | no | list of [name](#name), distinct items | Granted environments that require protected approval of the reviewed plan before reserving capacity or making changes. Omission requires no additional approval. |
 
-## onboarding
+## project
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
+| `display_name` | no | [display_name](#display_name) |  |
+| `description` | no | [description](#description) |  |
+| `homepage` | no | [homepage](#homepage) |  |
+| `icon` | no | [icon](#icon) |  |
+| `tags` | no | [tags](#tags) |  |
+| `application` | no | [name](#name) | Application providing this project's region and environment accounts. Requires targets and excludes a direct environments map. |
+| `targets` | no | list of [name](#name), distinct items | Exact subset of application environment labels available to this project. An empty list selects none. |
 | `repository` | yes | [repository_url](#repository_url) | Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately. |
 | `name_prefix` | no | string, matches `^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`, excludes pattern `[^a-z0-9-]` | Optional prefix for new physical names the platform selects for this project across environments and resource kinds. Omit to use the base name alone. When set, join the prefix and base with a hyphen and validate the complete name for its resource kind. Existing and in-flight bindings keep their recorded names. |
 | `jobs` | no | map from [name](#name) to object | Named jobs this repository may request. The owner selects the pipeline for each operation. |
@@ -176,6 +242,11 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
+| `display_name` | no | [display_name](#display_name) |  |
+| `description` | no | [description](#description) |  |
+| `homepage` | no | [homepage](#homepage) |  |
+| `icon` | no | [icon](#icon) |  |
+| `tags` | no | [tags](#tags) |  |
 | `workload` | yes | one of `site-publish`, `private-site`, `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training`, `container-service`, `databricks-workspace` | Built-in behavior selected for the pipeline. |
 | `project_inputs` | yes | list of [name](#name), distinct items | Input names the project must supply when using this pipeline. |
 | `allowed_paths` | no | list of string, min length `1`, distinct items | Source paths permitted by a mirror pipeline. |
@@ -197,16 +268,16 @@ Every pipeline requires `workload` and `project_inputs`. The table lists the ext
 
 | Workload | Other required fields | Other optional fields | Allowed project inputs |
 | --- | --- | --- | --- |
-| `site-publish` | — | — | exactly `["directory"]` |
-| `private-site` | — | — | exactly `["directory"]` |
-| `private-mirror` | `allowed_paths`, `writes` | — | `paths` |
-| `dataset-import` | `submitters`, `writes`, `verify`, `retention` | — | `manifest` |
-| `run-publication` | `submitters`, `writes`, `verify`, `retention` | — | `audit_file` |
-| `cpu-job` | `profile`, `writes` | `reads` | `entrypoint` |
-| `cpu-evaluation` | `profile`, `evaluation` | — | `entrypoint`, `settings`, `openings` |
-| `gpu-training` | `allowed_profiles`, `reads`, `writes`, `resume` | — | `entrypoint`, `profile`, `dataset`, `output` |
-| `container-service` | `stages` | — | `acceptance_test` |
-| `databricks-workspace` | `reads`, `cost_center` | — | `reads` |
+| `site-publish` | — | `display_name`, `description`, `homepage`, `icon`, `tags` | exactly `["directory"]` |
+| `private-site` | — | `display_name`, `description`, `homepage`, `icon`, `tags` | exactly `["directory"]` |
+| `private-mirror` | `allowed_paths`, `writes` | `display_name`, `description`, `homepage`, `icon`, `tags` | `paths` |
+| `dataset-import` | `submitters`, `writes`, `verify`, `retention` | `display_name`, `description`, `homepage`, `icon`, `tags` | `manifest` |
+| `run-publication` | `submitters`, `writes`, `verify`, `retention` | `display_name`, `description`, `homepage`, `icon`, `tags` | `audit_file` |
+| `cpu-job` | `profile`, `writes` | `display_name`, `description`, `homepage`, `icon`, `tags`, `reads` | `entrypoint` |
+| `cpu-evaluation` | `profile`, `evaluation` | `display_name`, `description`, `homepage`, `icon`, `tags` | `entrypoint`, `settings`, `openings` |
+| `gpu-training` | `allowed_profiles`, `reads`, `writes`, `resume` | `display_name`, `description`, `homepage`, `icon`, `tags` | `entrypoint`, `profile`, `dataset`, `output` |
+| `container-service` | `stages` | `display_name`, `description`, `homepage`, `icon`, `tags` | `acceptance_test` |
+| `databricks-workspace` | `reads`, `cost_center` | `display_name`, `description`, `homepage`, `icon`, `tags` | `reads` |
 
 ## gate
 

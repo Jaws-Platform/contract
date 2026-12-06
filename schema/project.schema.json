@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS project · normalized HCL 0.10.0",
+  "title": "JAWS project · normalized HCL 0.11.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.10.0"},
-    "project": {"description": "Project ID assigned in platform onboarding.", "$ref": "#/$defs/name"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.11.0"},
+    "project": {"description": "Project ID assigned by the platform project block.", "$ref": "#/$defs/name"},
     "deployment": {
       "description": "Named operation that updates an enrolled target.",
       "type": "object",
@@ -42,7 +42,7 @@
       "additionalProperties": false,
       "properties": {
         "inputs": {
-          "description": "Values delegated by the pipeline bound to this named operation in onboarding. May be omitted when the pipeline requires no inputs.",
+          "description": "Values delegated by the pipeline bound to this named operation in the platform project block. May be omitted when the pipeline requires no inputs.",
           "type": "object",
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {

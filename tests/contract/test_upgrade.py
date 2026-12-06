@@ -15,6 +15,20 @@ from test_examples import (EXAMPLES, ROOT, conflicting_stage_bindings, read_fixt
                            resource_denial, validator)
 
 
+def rename_registries(platform):
+    """Apply the owner-side v0.11 renames without changing any grant or target."""
+    upgraded = deepcopy(platform)
+    renamed = {"onboarding": "projects", "resource_types": "infrastructure"}
+    upgraded["registries"] = [renamed.get(key, key) for key in upgraded["registries"]]
+    upgraded["project"] = upgraded.pop("onboarding")
+    if "resource_type" in upgraded:
+        upgraded["infrastructure"] = upgraded.pop("resource_type")
+    for project in upgraded["project"].values():
+        for grant in project.get("resource_grants", {}).values():
+            grant["infrastructure"] = grant.pop("resource_types")
+    return upgraded
+
+
 def standalone_project(examples, project, kind):
     document = read_fixture(examples / "projects" / f"{project}.hcl", ["deployment", "job"])
     if kind == "job":
@@ -63,7 +77,7 @@ class UpgradeFromV040(ReleasedFixtures):
                 self.project_schema.validate(new)
                 pipeline = old[kind][label].pop("uses")
                 self.assertEqual(new, dict(old, contract_version=self.version))
-                enrollment = self.current_platform["onboarding"][project]
+                enrollment = self.current_platform["project"][project]
                 self.assertEqual(enrollment[kind + "s"][label]["pipeline"], pipeline)
                 self.assertIn(pipeline, self.previous_platform["onboarding"][project]["pipelines"])
                 self.assertEqual(self.current_platform["pipeline"][pipeline],
@@ -73,7 +87,7 @@ class UpgradeFromV040(ReleasedFixtures):
         resource = {"uses": "private-bucket", "environment": "dev"}
         for project in self.previous_platform["onboarding"]:
             with self.subTest(project=project):
-                enrollment = self.current_platform["onboarding"][project]
+                enrollment = self.current_platform["project"][project]
                 self.assertNotIn("resource_grants", enrollment)
                 self.assertEqual(resource_denial(self.current_platform, enrollment, "results", resource),
                                  "resource_grants")
@@ -81,7 +95,7 @@ class UpgradeFromV040(ReleasedFixtures):
     def test_old_reader_rejects_new_restriction_even_at_old_version(self):
         # Keep the old version and all other old fields to isolate the unsupported rule.
         enrollment = dict(self.previous_platform["onboarding"]["forecast"])
-        enrollment["resource_grants"] = self.current_platform["onboarding"]["reports"]["resource_grants"]
+        enrollment["resource_grants"] = self.current_platform["project"]["reports"]["resource_grants"]
         hub = dict(self.previous_platform, onboarding={"forecast": enrollment})
         errors = list(self.old_platform_schema.iter_errors(hub))
         self.assertEqual(len(errors), 1)
@@ -103,11 +117,11 @@ class NamedOperationUpgrade:
         for resolution in ["rebind", "retire"]:
             with self.subTest(resolution=resolution):
                 migrated = deepcopy(self.current_platform)
-                migrated["onboarding"] = {name: migrated["onboarding"][name] for name in old["onboarding"]}
+                migrated["project"] = {name: migrated["project"][name] for name in old["onboarding"]}
                 candidate = deepcopy(migrated)
-                candidate["onboarding"]["reports"]["environments"] = deepcopy(
+                candidate["project"]["reports"]["environments"] = deepcopy(
                     old["onboarding"]["reports"]["environments"])
-                environments = candidate["onboarding"]["reports"]["environments"]
+                environments = candidate["project"]["reports"]["environments"]
                 self.assertEqual(conflicting_stage_bindings(candidate), conflicting_stage_bindings(old))
                 if resolution == "rebind":
                     environments["stage"] = "staging"
@@ -116,7 +130,7 @@ class NamedOperationUpgrade:
                     del environments["stage"]
                 self.platform_schema.validate(candidate)
                 self.assertEqual(conflicting_stage_bindings(candidate), {})
-                enrollment = candidate["onboarding"]["reports"]
+                enrollment = candidate["project"]["reports"]
                 for environment in ["dev", "prod"]:
                     bucket = {"uses": "private-bucket", "environment": environment}
                     self.assertIsNone(resource_denial(candidate, enrollment, "results", bucket))
@@ -134,8 +148,11 @@ class NamedOperationUpgrade:
         platform["onboarding"]["forecast"]["deployments"] = {
             "release": {"pipeline": "api-release", "service": "forecast-api"}
         }
+        platform = rename_registries(platform)
         self.assertFalse(self.platform_schema.is_valid(platform))
 
+        route = platform["pipeline"]["api-release"]["stages"]
+        enrollment = platform["project"]["forecast"]["environments"]
         route[0]["target"] = "dev"
         enrollment["dev"] = enrollment.pop("development-team")
         self.platform_schema.validate(platform)
@@ -155,8 +172,8 @@ class NamedOperationUpgrade:
                 new = read_fixture(EXAMPLES / "projects" / path.name, blocks)
                 self.old_project_schema.validate(old)
                 self.project_schema.validate(new)
-                enrollment = self.current_platform["onboarding"][path.stem]
-                released = old_platform["onboarding"][path.stem]
+                enrollment = self.current_platform["project"][path.stem]
+                released = rename_registries(old_platform)["project"][path.stem]
                 for field in ["repository", "site", "resource_grants", "name_prefix", "image_sources"]:
                     self.assertEqual(enrollment.get(field), released.get(field), field)
                 self.assertEqual(new.get("resource"), old.get("resource"))
@@ -193,10 +210,10 @@ class UpgradeFromV060(NamedOperationUpgrade, ReleasedFixtures):
     dev_projects = ("cost-reports", "forecast", "reports")
 
     def test_prefixed_resource_enrollment_only_drops_empty_pipeline_list(self):
-        old = dict(self.previous_platform["onboarding"]["cost-reports"])
+        old = rename_registries(self.previous_platform)["project"]["cost-reports"]
         self.assertEqual(old["name_prefix"], "finance")
         self.assertEqual(old.pop("pipelines"), [])
-        self.assertEqual(self.current_platform["onboarding"]["cost-reports"], old)
+        self.assertEqual(self.current_platform["project"]["cost-reports"], old)
 
 
 def without_contacts(platform):
@@ -216,8 +233,8 @@ def without_contacts(platform):
 class UpgradeFromV070(ReleasedFixtures):
     tag = "v0.7.0"
 
-    def test_version_only_upgrade_keeps_existing_platform_and_project_grants(self):
-        upgraded = dict(self.previous_platform, contract_version=self.version)
+    def test_registry_rename_upgrade_keeps_existing_platform_and_project_grants(self):
+        upgraded = dict(rename_registries(self.previous_platform), contract_version=self.version)
         self.platform_schema.validate(upgraded)
         current = without_contacts(self.current_platform)
         for kind in ("organization", "managed_group"):
@@ -252,9 +269,9 @@ class UpgradeFromV070(ReleasedFixtures):
 class UpgradeFromV080(ReleasedFixtures):
     tag = "v0.8.0"
 
-    def test_version_only_upgrade_preserves_policy_and_selects_no_contacts(self):
+    def test_registry_rename_upgrade_preserves_policy_and_selects_no_contacts(self):
         self.old_platform_schema.validate(self.previous_platform)
-        upgraded = dict(self.previous_platform, contract_version=self.version)
+        upgraded = dict(rename_registries(self.previous_platform), contract_version=self.version)
         self.platform_schema.validate(upgraded)
         self.assertEqual(upgraded, without_contacts(self.current_platform))
         for alias, path in (("production", ()), ("tooling", ("Other",)), ("development", ("Workloads", "Research")),
@@ -281,9 +298,9 @@ class UpgradeFromV080(ReleasedFixtures):
 class UpgradeFromV090(ReleasedFixtures):
     tag = "v0.9.0"
 
-    def test_version_only_upgrade_preserves_declared_ownership(self):
+    def test_registry_rename_upgrade_preserves_declared_ownership(self):
         self.old_platform_schema.validate(self.previous_platform)
-        upgraded = dict(self.previous_platform, contract_version=self.version)
+        upgraded = dict(rename_registries(self.previous_platform), contract_version=self.version)
         self.platform_schema.validate(upgraded)
         self.assertEqual(upgraded, self.current_platform)
         for path in sorted((self.previous_examples / "projects").glob("*.hcl")):
@@ -304,4 +321,26 @@ class UpgradeFromV090(ReleasedFixtures):
         hub = deepcopy(self.previous_platform)
         del hub["site"]["product-docs"]["owned_files"]
         self.assertFalse(self.old_platform_schema.is_valid(hub))
-        self.platform_schema.validate(dict(hub, contract_version=self.version))
+        self.platform_schema.validate(dict(rename_registries(hub), contract_version=self.version))
+
+
+class UpgradeFromV0100(ReleasedFixtures):
+    tag = "v0.10.0"
+
+    def test_registry_rename_preserves_policy_and_repository_requests(self):
+        self.old_platform_schema.validate(self.previous_platform)
+        bumped = dict(self.previous_platform, contract_version=self.version)
+        self.assertFalse(self.platform_schema.is_valid(bumped))
+        renamed = rename_registries(bumped)
+        self.platform_schema.validate(renamed)
+        self.assertEqual(renamed, self.current_platform)
+        self.assertFalse(self.old_platform_schema.is_valid(
+            dict(renamed, contract_version=self.previous_platform["contract_version"])))
+        for path in (self.previous_examples / "projects").glob("*.hcl"):
+            with self.subTest(project=path.stem):
+                kinds = ["deployment", "job", "resource"]
+                original = read_fixture(path, kinds)
+                self.old_project_schema.validate(original)
+                upgraded = dict(original, contract_version=self.version)
+                self.project_schema.validate(upgraded)
+                self.assertEqual(upgraded, read_fixture(EXAMPLES / "projects" / path.name, kinds))

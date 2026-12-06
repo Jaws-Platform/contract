@@ -22,7 +22,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and ownership rules. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.10.0"
+contract_version = "0.11.0"
 project          = "docs"
 
 deployment "publish" {
@@ -30,15 +30,16 @@ deployment "publish" {
 }
 ```
 
-The platform binds `docs.deployments.publish` to the `public-site` pipeline. The enrollment points to `site "product-docs"`, which owns `index.html` and `assets/site.css`. A build that contains an unowned key must report a conflict. An unowned file missing from a build stays in place. A project that supplies `inputs.site` to redirect publication to the staff handbook must be rejected. [Project declaration](examples/projects/docs.hcl) · [Pipelines](examples/platform/registries/pipelines.hcl) · [Onboarding](examples/platform/registries/onboarding.hcl) · [Sites](examples/platform/registries/sites.hcl) · [Rejected example](examples/rejected/retarget.hcl)
+The platform binds `docs.deployments.publish` to the `public-site` pipeline. The enrollment points to `site "product-docs"`, which owns `index.html` and `assets/site.css`. A build that contains an unowned key must report a conflict. An unowned file missing from a build stays in place. A project that supplies `inputs.site` to redirect publication to the staff handbook must be rejected. [Project declaration](examples/projects/docs.hcl) · [Pipelines](examples/platform/registries/pipelines.hcl) · [Projects](examples/platform/registries/projects.hcl) · [Sites](examples/platform/registries/sites.hcl) · [Rejected example](examples/rejected/retarget.hcl)
 
 ## Platform registries
 
 | Registry | What the platform owner sets |
 | --- | --- |
 | [Pipelines](examples/platform/registries/pipelines.hcl) | Each `pipeline` selects a built-in `workload`, lists delegated `project_inputs` and defines policy such as release gates. |
-| [Onboarding](examples/platform/registries/onboarding.hcl) | Each `onboarding` identifies the project's repository by its full HTTPS URL. Its optional `jobs` and `deployments` maps bind exact operation labels to pipelines. It can also grant resource offerings, bind a site and choose a project-wide name prefix, approved image sources and environment accounts. |
-| [Resource types](examples/platform/registries/resource_types.hcl) | Each `resource_type` names an offering. The `private-bucket` offering fixes private visibility, versioning and retention. |
+| [Applications](examples/applications/registries/applications.hcl) | Each `application` sets the region and maps environments to AWS accounts for one or more projects. A project selects a subset with `targets`. |
+| [Projects](examples/platform/registries/projects.hcl) | Each `project` identifies the project's repository by its full HTTPS URL. Its optional `jobs` and `deployments` maps bind exact operation labels to pipelines. It can also grant resource offerings, bind a site and choose a project-wide name prefix, approved image sources and environment accounts. |
+| [Infrastructure](examples/platform/registries/infrastructure.hcl) | Each `infrastructure` names an offering. The `private-bucket` offering fixes private visibility, versioning and retention. |
 | [Sites](examples/platform/registries/sites.hcl) | Each `site` defines its URL and publisher ownership as exact keys, globs, or both. A private site also specifies its audience. |
 | [Compute profiles](examples/platform/registries/profiles.hcl) | Each `profile` fixes an instance type, purchase option and runtime limit. The example trainer selects `gpu-small` through a delegated input. |
 | [Accounts](examples/platform/registries/accounts.hcl) | Each `account` gives an existing AWS account a local alias for tooling or an environment. An optional nested `access` block grants people or groups a permission set on that account. The examples use fictional IDs. |
@@ -56,6 +57,20 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
+
+## Upgrade from 0.10.0
+
+Version 0.11.0 changes the platform vocabulary. In a working copy, update registry names and filenames together. Rename the corresponding blocks both inline and in registries, and rename each grant's offering list.
+
+| 0.10.0 | 0.11.0 |
+| --- | --- |
+| `onboarding.hcl` with `onboarding "reports"` | `projects.hcl` with `project "reports"` |
+| `resource_types.hcl` with `resource_type "private-bucket"` | `infrastructure.hcl` with `infrastructure "private-bucket"` |
+| `resource_grants["s3-bucket"].resource_types` | `resource_grants["s3-bucket"].infrastructure` |
+
+Set `contract_version = "0.11.0"` in both platform and repository declarations. Repository authors keep their `project = "reports"`, resources and operations. Go consumers pin the matching module, use the renamed paths in `examples.Files()` and decode the new platform map keys. The versioned schemas reject the old keywords under the new version. [Tagged migration tests](tests/contract/test_upgrade.py)
+
+Direct environment mappings remain available. To group projects later, move shared account mappings into an application and give each project an explicit target list. Review resolved regions, accounts, inherited contacts, workforce access and grants before activation. Finish existing operations with their recorded bindings and keep the previous release available for recovery. [Application guide](docs/platform.md#group-projects-into-applications) · [Placement checks](tests/contract/test_applications.py)
 
 ## Upgrade from 0.9.0
 
@@ -85,7 +100,7 @@ Version 0.7.0 moves job and deployment pipeline selection into platform-owned na
 6. Compare every original operation's `uses` with its proposed grant. Review missing operations, changed pipelines, sites, services or routes before removing project job/deployment `uses` and the enrollment's flat `pipelines` list. Resource `uses` still selects the offered resource type. Preserve the pinned binary, configuration, plans and recovery records for existing work.
 7. Validate the platform and project copies together with `contract_version = "0.7.0"` in the platform entry file and every project file. Registry fragments inherit the platform version. Verify every site, resource grant, account and release route before activating a consumer that supports 0.7.0. A conflicting binding blocks activation.
 
-In the 0.6.0 example, `reports.dev`, `reports.stage`, `forecast.dev` and `cost-reports.dev` all resolve to `222222222222`. The candidate binds `reports.stage` to `staging` in `444444444444`. The reports grant still permits buckets in dev and prod, with approval required in prod. The storage-only reports project updates its version field and keeps its resource declaration. The docs project removes `uses = "public-site"` from `deployment "publish"` after its owner approves `deployments.publish.pipeline = "public-site"` and checks the site binding. [Enrollment example](examples/platform/registries/onboarding.hcl) · [Cross-project collision](examples/rejected/stage-account-alias.hcl) · [Tagged-fixture upgrade tests](tests/contract/test_upgrade.py)
+In the 0.6.0 example, `reports.dev`, `reports.stage`, `forecast.dev` and `cost-reports.dev` all resolve to `222222222222`. The candidate binds `reports.stage` to `staging` in `444444444444`. The reports grant still permits buckets in dev and prod, with approval required in prod. The storage-only reports project updates its version field and keeps its resource declaration. The docs project removes `uses = "public-site"` from `deployment "publish"` after its owner approves `deployments.publish.pipeline = "public-site"` and checks the site binding. [Enrollment example](examples/platform/registries/projects.hcl) · [Cross-project collision](examples/rejected/stage-account-alias.hcl) · [Tagged-fixture upgrade tests](tests/contract/test_upgrade.py)
 
 Keep any existing `name_prefix` on onboarding. The `cost-reports` project keeps its owner-selected `finance` prefix, bucket grant and project declaration. Older consumers and in-flight operations keep their recorded names, state and recovery locations. [Project naming](docs/platform.md#choose-a-project-wide-resource-name-prefix)
 
