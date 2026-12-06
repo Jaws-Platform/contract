@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.11.0](https://github.com/Jaws-Platform/contract/compare/v0.10.0...v0.11.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** group projects by application and derive organizational placement
+
+### Features
+
+* **schema:** group projects by application and derive organizational placement ([9df16f2](https://github.com/Jaws-Platform/contract/commit/9df16f2987a2f7a77fba8c3e88ade06e21dfd5bc))
+
 ## [0.10.0](https://github.com/Jaws-Platform/contract/compare/v0.9.0...v0.10.0) (2026-12-05)
 
 
