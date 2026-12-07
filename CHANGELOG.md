@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.12.0](https://github.com/Jaws-Platform/contract/compare/v0.11.0...v0.12.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** define managed public static site requests ([#27](https://github.com/Jaws-Platform/contract/issues/27))
+
+### Features
+
+* **schema:** define managed public static site requests ([#27](https://github.com/Jaws-Platform/contract/issues/27)) ([6ae119d](https://github.com/Jaws-Platform/contract/commit/6ae119d52c2b5263ff87ea712cebb4c5c3765a9e))
+
 ## [0.11.0](https://github.com/Jaws-Platform/contract/compare/v0.10.0...v0.11.0) (2026-12-06)
 
 
