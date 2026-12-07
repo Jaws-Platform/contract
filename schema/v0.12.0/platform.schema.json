@@ -1,0 +1,644 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JAWS platform · normalized HCL 0.12.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.12.0"},
+    "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
+    "registries": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "applications", "projects", "infrastructure"]},
+      "description": "Each name loads the matching registries/<name>.hcl file from the platform checkout."
+    },
+    "account": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {"$ref": "#/$defs/display_name"},
+          "description": {"$ref": "#/$defs/description"},
+          "homepage": {"$ref": "#/$defs/homepage"},
+          "icon": {"$ref": "#/$defs/icon"},
+          "tags": {"$ref": "#/$defs/tags"},
+          "aws_account_id": {"description": "Twelve-digit identifier of an existing AWS account.", "type": "string", "pattern": "^[0-9]{12}$", "maxLength": 12},
+          "access": {"description": "Additional workforce grants on this registered member account alone.", "$ref": "#/$defs/access"},
+          "primary_contact": {"description": "Complete primary override, by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/primary_contact"}]},
+          "contacts": {
+            "description": "Alternate overrides by role. Omission and inherit select defaults for verified members. Set inherit to opt the management account into organization defaults. Set unmanaged to preserve all four live records.",
+            "oneOf": [{"enum": ["inherit", "unmanaged"]}, {"$ref": "#/$defs/alternate_overrides"}]
+          },
+          "unmanaged_contacts": {"description": "Roles whose live AWS record should be preserved and whose JAWS ownership should be released if held.", "type": "array", "items": {"enum": ["primary", "billing", "security", "operations"]}, "uniqueItems": true}
+        },
+        "required": ["aws_account_id"],
+        "allOf": [
+          {
+            "if": {"required": ["contacts"], "properties": {"contacts": {"const": "unmanaged"}}},
+            "then": {"not": {"anyOf": [{"required": ["primary_contact"]}, {"required": ["unmanaged_contacts"]}]}}
+          },
+          {
+            "if": {"required": ["unmanaged_contacts"], "properties": {"unmanaged_contacts": {"contains": {"const": "primary"}}}},
+            "then": {"not": {"required": ["primary_contact"]}}
+          },
+          {
+            "if": {"required": ["unmanaged_contacts"], "properties": {"unmanaged_contacts": {"contains": {"const": "billing"}}}},
+            "then": {"not": {"required": ["contacts"], "properties": {"contacts": {"type": "object", "required": ["billing"]}}}}
+          },
+          {
+            "if": {"required": ["unmanaged_contacts"], "properties": {"unmanaged_contacts": {"contains": {"const": "security"}}}},
+            "then": {"not": {"required": ["contacts"], "properties": {"contacts": {"type": "object", "required": ["security"]}}}}
+          },
+          {
+            "if": {"required": ["unmanaged_contacts"], "properties": {"unmanaged_contacts": {"contains": {"const": "operations"}}}},
+            "then": {"not": {"required": ["contacts"], "properties": {"contacts": {"type": "object", "required": ["operations"]}}}}
+          }
+        ]
+      }
+    },
+    "application": {
+      "description": "Shared workload placement for related repositories.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/application"}
+    },
+    "organization": {
+      "description": "One locally named, verified AWS organization. Grants here cover all its active, registered member accounts.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/organization_scope"}
+    },
+    "primary_contact": {
+      "description": "Reusable primary records declared as named blocks in contacts.hcl.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/primary_contact"}
+    },
+    "alternate_contact": {
+      "description": "Reusable alternate records declared as named blocks in contacts.hcl.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/alternate_contact"}
+    },
+    "managed_group": {
+      "description": "Optional groups whose direct membership the platform owner manages in the native IAM Identity Center directory. Other groups can be referenced directly in access blocks.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/managed_group"}
+    },
+    "profile": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/profile"}
+    },
+    "pipeline": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/pipeline"}
+    },
+    "infrastructure": {
+      "description": "Platform offerings keyed by the label a project selects in its resource declaration.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/infrastructure"}
+    },
+    "project": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/project"}
+    },
+    "site": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/site"}
+    }
+  },
+  "required": ["contract_version", "project"],
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9]", "not": {"pattern": "[^A-Za-z0-9._-]"}},
+    "exact_access_name": {
+      "type": "string",
+      "minLength": 1,
+      "not": {"pattern": "^\\s|\\s$|[\\u0000-\\u001F\\u007F-\\u009F*?]"},
+      "description": "Exact directory name or OU path segment. Interior spaces are allowed. Leading or trailing whitespace, control characters and wildcard characters are invalid."
+    },
+    "display_name": {"description": "Human-readable label for presentation. The block label remains the identifier.", "type": "string", "pattern": "\\S"},
+    "description": {"description": "Short description for catalogs and previews.", "type": "string", "pattern": "\\S"},
+    "homepage": {"description": "HTTPS link for display.", "type": "string", "format": "uri", "pattern": "^https://[^\\s/?#@]+(?:[/?#][^\\s]*)?$", "not": {"pattern": "\\s"}},
+    "icon": {"description": "Icon reference for display. Consumers treat it as inert text.", "type": "string", "pattern": "\\S"},
+    "tags": {"description": "String labels for catalog search and grouping. These have no effect on infrastructure tags.", "type": "object", "propertyNames": {"type": "string", "pattern": "\\S"}, "additionalProperties": {"type": "string"}},
+    "application": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"$ref": "#/$defs/display_name"},
+        "description": {"$ref": "#/$defs/description"},
+        "homepage": {"$ref": "#/$defs/homepage"},
+        "icon": {"$ref": "#/$defs/icon"},
+        "tags": {"$ref": "#/$defs/tags"},
+        "region": {"description": "AWS region for new regional workloads in every application environment.", "type": "string", "pattern": "^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$", "not": {"pattern": "[^a-z0-9-]"}},
+        "environments": {
+          "description": "Environment labels mapped to registered account aliases. Each physical account serves one environment label across the platform.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {"$ref": "#/$defs/name"}
+        }
+      },
+      "required": ["region", "environments"]
+    },
+    "organization_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"$ref": "#/$defs/display_name"},
+        "description": {"$ref": "#/$defs/description"},
+        "homepage": {"$ref": "#/$defs/homepage"},
+        "icon": {"$ref": "#/$defs/icon"},
+        "tags": {"$ref": "#/$defs/tags"},
+        "applications": {"description": "Place the union of these applications' environment accounts directly under this scope, together with any explicit accounts.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "accounts": {"description": "Registered aliases expected immediately below this node. Each physical account has at most one declared placement. Core verifies placement against AWS.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "access": {"description": "Permission sets inherited by eligible accounts in this scope and its descendants.", "$ref": "#/$defs/access"},
+        "primary_contact": {"description": "Default primary record by label in contacts.hcl.", "$ref": "#/$defs/name"},
+        "contacts": {"description": "Default alternate records by role and label in contacts.hcl.", "$ref": "#/$defs/alternate_defaults"},
+        "ou": {"description": "Child OUs keyed by exact AWS name under this parent.", "type": "object", "propertyNames": {"$ref": "#/$defs/exact_access_name"}, "additionalProperties": {"$ref": "#/$defs/organization_scope"}}
+      }
+    },
+    "alternate_defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "billing": {"description": "Billing default by registry label.", "$ref": "#/$defs/name"},
+        "security": {"description": "Security default by registry label.", "$ref": "#/$defs/name"},
+        "operations": {"description": "Operations default by registry label.", "$ref": "#/$defs/name"}
+      }
+    },
+    "alternate_overrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "billing": {"description": "Complete billing override by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/alternate_contact"}]},
+        "security": {"description": "Complete security override by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/alternate_contact"}]},
+        "operations": {"description": "Complete operations override by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/alternate_contact"}]}
+      }
+    },
+    "primary_contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "full_name": {"description": "Full name.", "type": "string", "minLength": 1, "maxLength": 50},
+        "phone": {"description": "International phone number, starting with a plus sign.", "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[+][0-9 ()-]+$"},
+        "company_name": {"description": "Company name, if any.", "type": "string", "minLength": 1, "maxLength": 50},
+        "website_url": {"description": "Website URL, if any.", "type": "string", "minLength": 1, "maxLength": 256},
+        "address": {"description": "Complete mailing address.", "$ref": "#/$defs/contact_address"}
+      },
+      "required": ["full_name", "phone", "address"]
+    },
+    "contact_address": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "line1": {"description": "First address line.", "type": "string", "minLength": 1, "maxLength": 60},
+        "line2": {"description": "Second address line, if any.", "type": "string", "minLength": 1, "maxLength": 60},
+        "line3": {"description": "Third address line, if any.", "type": "string", "minLength": 1, "maxLength": 60},
+        "city": {"description": "City.", "type": "string", "minLength": 1, "maxLength": 50},
+        "postal_code": {"description": "Postal code.", "type": "string", "minLength": 1, "maxLength": 20},
+        "country_code": {"description": "Uppercase ISO 3166-1 alpha-2 country code.", "type": "string", "pattern": "^[A-Z]{2}$", "maxLength": 2},
+        "state_or_region": {"description": "State or region. Required for US, CA, GB, DE, JP, IN and BR.", "type": "string", "minLength": 1, "maxLength": 50},
+        "district_or_county": {"description": "District or county, if any.", "type": "string", "minLength": 1, "maxLength": 50}
+      },
+      "required": ["line1", "city", "postal_code", "country_code"],
+      "if": {"properties": {"country_code": {"enum": ["US", "CA", "GB", "DE", "JP", "IN", "BR"]}}},
+      "then": {"required": ["state_or_region"]}
+    },
+    "alternate_contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"description": "Contact name.", "type": "string", "minLength": 1, "maxLength": 64},
+        "title": {"description": "Contact title.", "type": "string", "minLength": 1, "maxLength": 50},
+        "email": {"description": "Contact email address.", "type": "string", "minLength": 1, "maxLength": 254, "pattern": "^[A-Za-z0-9_+=.#|!&-]+@[A-Za-z0-9_.-]+[.][A-Za-z0-9_]+$"},
+        "phone": {"description": "Contact phone number.", "type": "string", "minLength": 1, "maxLength": 25, "pattern": "^[0-9 ()+-]+$"}
+      },
+      "required": ["name", "title", "email", "phone"]
+    },
+    "access": {
+      "description": "Nest an administrator or read_only block once per permission set in each scope. Supply groups, users, or both. Direct and inherited grants add together.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"enum": ["administrator", "read_only"]},
+      "additionalProperties": {"$ref": "#/$defs/access_grantees"}
+    },
+    "access_grantees": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "groups": {"description": "Exact IAM Identity Center group display names, including groups declared in identities.hcl.", "type": "array", "items": {"$ref": "#/$defs/exact_access_name"}, "minItems": 1, "uniqueItems": true},
+        "users": {"description": "Exact IAM Identity Center usernames for direct grants.", "type": "array", "items": {"$ref": "#/$defs/exact_access_name"}, "minItems": 1, "uniqueItems": true}
+      }
+    },
+    "managed_group": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"description": "Unique directory display name used in access blocks. Creating or adopting a native group requires owner review.", "$ref": "#/$defs/exact_access_name"},
+        "members": {"description": "Desired direct members by exact existing username. An explicit empty list proposes removing every member of this owned group.", "type": "array", "items": {"$ref": "#/$defs/exact_access_name"}, "uniqueItems": true}
+      },
+      "required": ["display_name", "members"]
+    },
+    "repository_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Use a full HTTPS URL with a host and one or more repository path segments. Nested groups, a custom port (1–65535), percent-encoded spaces and a literal .git suffix are supported. Omit credentials, query strings, fragments, empty or dot segments, and encoded path separators. Match the enrolled spelling exactly.",
+      "$comment": "HTTPS host, optional port 1–65535, and one or more RFC 3986 path segments. Reject control characters, encoded separators and dot segments.",
+      "pattern": "^https://(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*|\\[[0-9a-fA-F:.]+\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:/(?:[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9a-fA-F]{2})+)+$",
+      "not": {"pattern": "[\\u0000-\\u001f\\u007f]|%(?:[01][0-9A-Fa-f]|7[Ff]|2[Ff]|5[Cc])|/(?:\\.|%2[Ee]){1,2}(?:/|$)"}
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"$ref": "#/$defs/display_name"},
+        "description": {"$ref": "#/$defs/description"},
+        "homepage": {"$ref": "#/$defs/homepage"},
+        "icon": {"$ref": "#/$defs/icon"},
+        "tags": {"$ref": "#/$defs/tags"},
+        "instance_type": {"description": "Instance type selected by the platform owner.", "type": "string", "minLength": 1},
+        "market": {"description": "Purchase option used for compute.", "enum": ["spot", "on-demand"]},
+        "max_hours": {"description": "Runtime limit in hours. For training it covers the entire campaign.", "type": "integer", "minimum": 1},
+        "whole_cores": {"description": "Request whole CPU cores for the workload.", "type": "boolean"}
+      },
+      "required": ["instance_type", "market", "max_hours"]
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"$ref": "#/$defs/display_name"},
+        "description": {"$ref": "#/$defs/description"},
+        "homepage": {"$ref": "#/$defs/homepage"},
+        "icon": {"$ref": "#/$defs/icon"},
+        "tags": {"$ref": "#/$defs/tags"},
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^\\s/?#@]+(?:/[^\\s?#]*)?$",
+          "not": {"pattern": "\\s"},
+          "description": "The usual HTTPS site address displayed in the local preview."
+        },
+        "hosting": {
+          "description": "Optional owner binding to a managed public hosting request. The URL must be the HTTPS root of the chosen hostname.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "resource": {"description": "Exact logical resource label permitted to provision this site.", "$ref": "#/$defs/name"},
+            "environment": {"description": "Enrolled environment that hosts the site and origin.", "$ref": "#/$defs/name"},
+            "hosted_zone_id": {"description": "Approved public Route 53 hosted zone containing this hostname.", "type": "string", "pattern": "^Z[A-Z0-9]+$"},
+            "error_page": {"description": "Optional relative page to serve with HTTP 404 for a missing path.", "type": "string", "pattern": "^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*[.]html$"}
+          },
+          "required": ["resource", "environment", "hosted_zone_id"]
+        },
+        "owned_files": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Exact keys this publisher may add, overwrite or propose to remove. An explicit empty list on its own grants no keys. Other keys follow any configured owned_paths.",
+          "items": {
+            "type": "string",
+            "pattern": "^[^/]+(?:/[^/]+)*$",
+            "not": {"pattern": "[\\\\\\u0000-\\u001f\\u007f]|(?:^|/)\\.{1,2}(?:/|$)"}
+          }
+        },
+        "owned_paths": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Exact relative paths and wildcard patterns within the publish directory. A single * stays within one segment and ** matches zero or more segments. Omitting both owned_paths and owned_files gives the publisher its entire bound publish directory, subject to the ownership record.",
+          "items": {
+            "type": "string",
+            "pattern": "^[^/]+(?:/[^/]+)*$",
+            "not": {
+              "pattern": "[\\\\\\u0000-\\u001f\\u007f?\\[\\]]|(?:^|/)\\.{1,2}(?:/|$)|(?:^|/)(?:[^/]+\\*\\*[^/]*|\\*\\*[^/]+)(?:/|$)"
+            }
+          }
+        },
+        "immutable_paths": {"description": "Cache-policy patterns for site assets. The ownership fields control file ownership.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "audience": {
+          "description": "Identities or groups permitted to access a private site.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "mounts": {
+          "description": "Named document sources available to the site.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {"description": "Identifier of the mounted document source.", "type": "string", "minLength": 1},
+              "read_prefixes": {"description": "Prefixes the site may read from this source.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
+            },
+            "required": ["source", "read_prefixes"]
+          }
+        }
+      },
+      "required": ["url"],
+      "not": {"anyOf": [{"required": ["hosting", "audience"]}, {"required": ["hosting", "mounts"]}]}
+    },
+    "infrastructure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"$ref": "#/$defs/display_name"},
+        "description": {"$ref": "#/$defs/description"},
+        "homepage": {"$ref": "#/$defs/homepage"},
+        "icon": {"$ref": "#/$defs/icon"},
+        "tags": {"$ref": "#/$defs/tags"},
+        "kind": {"description": "Built-in resource kind used for grants and shared quota accounting.", "enum": ["s3-bucket", "static-site"]},
+        "origin": {"description": "For a static-site offering, the label of its dedicated s3-bucket offering. The project needs both grants for the same environment and logical label.", "$ref": "#/$defs/name"},
+        "visibility": {"description": "The bucket must remain private.", "const": "private"},
+        "site_origin": {"description": "True reserves this S3 offering for a static-site dependency. Omission allows direct bucket requests.", "const": true},
+        "versioning": {"description": "Object versioning is enabled, including when the field is omitted.", "const": true, "default": true},
+        "on_removal": {"description": "Removing the declaration retains the infrastructure, object versions and occupied slots.", "const": "retain"}
+      },
+      "required": ["kind", "on_removal"],
+      "if": {"properties": {"kind": {"const": "static-site"}}},
+      "then": {"required": ["origin"], "not": {"anyOf": [{"required": ["visibility"]}, {"required": ["versioning"]}, {"required": ["site_origin"]}]}},
+      "else": {"required": ["visibility"], "not": {"required": ["origin"]}}
+    },
+    "infrastructure_grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "infrastructure": {"description": "Offering labels that must resolve to the kind named by the grant.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true},
+        "environments": {"description": "Environment labels on this enrollment that map to registered accounts.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true},
+        "max_per_project": {"description": "One ceiling for this project and kind across all offerings and environments. Each in-flight, ready or retained bucket occupies one slot. Zero pauses creation.", "type": "integer", "minimum": 0},
+        "allowed_names": {"description": "Exact, case-sensitive logical resource labels. Omission delegates the choice of any valid label. Listing a name reserves no capacity.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true},
+        "approval_required_in": {"description": "Granted environments that require protected approval of the reviewed plan before reserving capacity or making changes. Omission requires no additional approval.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true}
+      },
+      "required": ["infrastructure", "environments", "max_per_project"]
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"$ref": "#/$defs/display_name"},
+        "description": {"$ref": "#/$defs/description"},
+        "homepage": {"$ref": "#/$defs/homepage"},
+        "icon": {"$ref": "#/$defs/icon"},
+        "tags": {"$ref": "#/$defs/tags"},
+        "application": {"description": "Application providing this project's region and environment accounts. Requires targets and excludes a direct environments map.", "$ref": "#/$defs/name"},
+        "targets": {"description": "Exact subset of application environment labels available to this project. An empty list selects none.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "repository": {"description": "Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately.", "$ref": "#/$defs/repository_url"},
+        "name_prefix": {
+          "description": "Optional prefix for new physical names the platform selects for this project across environments and resource kinds. Omit to use the base name alone. When set, join the prefix and base with a hyphen and validate the complete name for its resource kind. Existing and in-flight bindings keep their recorded names.",
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",
+          "not": {"pattern": "[^a-z0-9-]"}
+        },
+        "jobs": {
+          "description": "Named jobs this repository may request. The owner selects the pipeline for each operation.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false,
+            "properties": {"pipeline": {"description": "Platform pipeline for this job.", "$ref": "#/$defs/name"}},
+            "required": ["pipeline"]
+          }
+        },
+        "deployments": {
+          "description": "Named deployments this repository may request. The owner binds each operation to its pipeline and target.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "pipeline": {"description": "Platform pipeline for this deployment.", "$ref": "#/$defs/name"},
+              "service": {"description": "Logical service target. Required for container-service and forbidden for other workloads.", "$ref": "#/$defs/name"}
+            },
+            "required": ["pipeline"]
+          }
+        },
+        "infrastructure_grants": {
+          "description": "Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind.",
+          "type": "object",
+          "propertyNames": {"enum": ["s3-bucket", "static-site"]},
+          "additionalProperties": {"$ref": "#/$defs/infrastructure_grant"}
+        },
+        "site": {"$ref": "#/$defs/name"},
+        "environments": {
+          "description": "Maps environment labels to registered account aliases. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {"$ref": "#/$defs/name"}
+        },
+        "image_sources": {"description": "Image sources permitted for this project.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true}
+      },
+      "required": ["repository"],
+      "dependentRequired": {"application": ["targets"], "targets": ["application"]},
+      "not": {"required": ["application", "environments"]}
+    },
+    "pipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"$ref": "#/$defs/display_name"},
+        "description": {"$ref": "#/$defs/description"},
+        "homepage": {"$ref": "#/$defs/homepage"},
+        "icon": {"$ref": "#/$defs/icon"},
+        "tags": {"$ref": "#/$defs/tags"},
+        "workload": {
+          "description": "Built-in behavior selected for the pipeline.",
+          "enum": [
+            "site-publish",
+            "private-site",
+            "private-mirror",
+            "dataset-import",
+            "run-publication",
+            "cpu-job",
+            "cpu-evaluation",
+            "gpu-training",
+            "container-service",
+            "databricks-workspace"
+          ]
+        },
+        "project_inputs": {"description": "Input names the project must supply when using this pipeline.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "allowed_paths": {"description": "Source paths permitted by a mirror pipeline.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "writes": {"description": "Output locations the pipeline may write.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "reads": {"description": "Data locations the pipeline may read.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "submitters": {"description": "Identities permitted to submit the operation.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "allowed_profiles": {"description": "Compute profiles available for project selection.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "verify": {"description": "Verification policy for imported or published data.", "type": "string", "minLength": 1},
+        "retention": {"description": "Retention policy for data produced by the pipeline.", "type": "string", "minLength": 1},
+        "evaluation": {"description": "Type of evaluation performed by the job.", "type": "string", "minLength": 1},
+        "resume": {"description": "Checkpoint recovery policy for a training campaign.", "type": "string", "minLength": 1},
+        "cost_center": {"description": "Cost attribution label for the workload.", "type": "string", "minLength": 1},
+        "profile": {"$ref": "#/$defs/name"},
+        "stages": {
+          "description": "Complete container release route and its gates in deployment order. Use dev or prod alone, dev/prod, stage/prod, or dev/stage/prod. Each target must bind to its own physical account.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/stage"},
+          "anyOf": [
+            {
+              "maxItems": 1,
+              "prefixItems": [{"properties": {"target": {"enum": ["dev", "prod"]}}}]
+            },
+            {
+              "minItems": 2, "maxItems": 2,
+              "prefixItems": [
+                {"properties": {"target": {"enum": ["dev", "stage"]}}},
+                {"properties": {"target": {"const": "prod"}}}
+              ]
+            },
+            {
+              "minItems": 3, "maxItems": 3,
+              "prefixItems": [
+                {"properties": {"target": {"const": "dev"}}},
+                {"properties": {"target": {"const": "stage"}}},
+                {"properties": {"target": {"const": "prod"}}}
+              ]
+            }
+          ]
+        }
+      },
+      "required": ["workload", "project_inputs"],
+      "allOf": [
+        {
+          "if": {"properties": {"workload": {"const": "site-publish"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs"]},
+            "properties": {"project_inputs": {"const": ["directory"]}}
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "private-site"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs"]},
+            "properties": {"project_inputs": {"const": ["directory"]}}
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "private-mirror"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "allowed_paths", "writes"]},
+            "properties": {"project_inputs": {"items": {"enum": ["paths"]}}},
+            "required": ["allowed_paths", "writes"]
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "dataset-import"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "submitters", "writes", "verify", "retention"]},
+            "properties": {"project_inputs": {"items": {"enum": ["manifest"]}}},
+            "required": ["submitters", "writes", "verify", "retention"]
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "run-publication"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "submitters", "writes", "verify", "retention"]},
+            "properties": {"project_inputs": {"items": {"enum": ["audit_file"]}}},
+            "required": ["submitters", "writes", "verify", "retention"]
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "cpu-job"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "profile", "writes", "reads"]},
+            "properties": {"project_inputs": {"items": {"enum": ["entrypoint"]}}},
+            "required": ["profile", "writes"]
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "cpu-evaluation"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "profile", "evaluation"]},
+            "properties": {"project_inputs": {"items": {"enum": ["entrypoint", "settings", "openings"]}}},
+            "required": ["profile", "evaluation"]
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "gpu-training"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "allowed_profiles", "reads", "writes", "resume"]},
+            "properties": {"project_inputs": {"items": {"enum": ["entrypoint", "profile", "dataset", "output"]}}},
+            "required": ["allowed_profiles", "reads", "writes", "resume"]
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "container-service"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "stages"]},
+            "properties": {"project_inputs": {"items": {"enum": ["acceptance_test"]}}},
+            "required": ["stages"]
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "databricks-workspace"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "reads", "cost_center"]},
+            "properties": {"project_inputs": {"items": {"enum": ["reads"]}}},
+            "required": ["reads", "cost_center"]
+          }
+        }
+      ]
+    },
+    "gate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"healthy_for": {"description": "Required period of observed health.", "type": "string", "pattern": "^[1-9][0-9]*(s|m|h)$"}},
+          "required": ["healthy_for"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"approval": {"description": "Approver required to pass the gate.", "$ref": "#/$defs/name"}},
+          "required": ["approval"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "verified_evaluation": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "producer": {"description": "Project and job that produce evaluation evidence.", "type": "string", "minLength": 1},
+                "baseline": {"description": "Baseline against which the evaluation must be verified.", "const": "current-champion"},
+                "reuse": {"description": "Rule for reusing prior evaluation evidence.", "const": "exact-match"}
+              },
+              "required": ["producer", "baseline", "reuse"]
+            }
+          },
+          "required": ["verified_evaluation"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"test": {"description": "Project acceptance test to run.", "const": "project.acceptance_test"}},
+          "required": ["test"]
+        }
+      ]
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target": {"description": "Canonical service stage bound by the project's environments map.", "enum": ["dev", "stage", "prod"]},
+        "before_deploy": {"description": "Ordered gates evaluated before deployment to this target.", "type": "array", "items": {"$ref": "#/$defs/gate"}, "minItems": 1},
+        "after_deploy": {"description": "Ordered gates evaluated after deployment to this target.", "type": "array", "items": {"$ref": "#/$defs/gate"}, "minItems": 1}
+      },
+      "required": ["target"]
+    }
+  }
+}

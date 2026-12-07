@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.12.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.13.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.12.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.13.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `projects`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -206,17 +206,22 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
 | `kind` | yes | one of `s3-bucket`, `static-site` | Built-in resource kind used for grants and shared quota accounting. |
-| `origin` | no | [name](#name) | For a static-site offering, the label of its dedicated s3-bucket offering. The project needs both grants for the same environment and logical label. |
+| `origin` | no | object | Default private bucket offering for this site. A caller may select another explicitly authorized origin. |
+| `origin.uses` | yes | [name](#name) |  |
 | `visibility` | no | `"private"` | The bucket must remain private. |
-| `site_origin` | no | `true` | True reserves this S3 offering for a static-site dependency. Omission allows direct bucket requests. |
 | `versioning` | no | `true` | Object versioning is enabled, including when the field is omitted. |
 | `on_removal` | yes | `"retain"` | Removing the declaration retains the infrastructure, object versions and occupied slots. |
+
+## static_site_grant
+
+Direct hosting grant. The paired S3 grant carries dependency permissions.
 
 ## infrastructure_grant
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `infrastructure` | yes | list of [name](#name), min items `1`, distinct items | Offering labels that must resolve to the kind named by the grant. |
+| `infrastructure` | no | list of [name](#name), min items `1`, distinct items | Offering labels that must resolve to the kind named by the grant. |
+| `dependencies` | no | map from [name](#name) to list of [name](#name), min items `1`, distinct items | S3 dependencies approved for each static-site offering. This authorizes use as an origin. A separately declared bucket also requires its own direct grant. |
 | `environments` | yes | list of [name](#name), min items `1`, distinct items | Environment labels on this enrollment that map to registered accounts. |
 | `max_per_project` | yes | integer, minimum `0` | One ceiling for this project and kind across all offerings and environments. Each in-flight, ready or retained bucket occupies one slot. Zero pauses creation. |
 | `allowed_names` | no | list of [name](#name), min items `1`, distinct items | Exact, case-sensitive logical resource labels. Omission delegates the choice of any valid label. Listing a name reserves no capacity. |
@@ -241,6 +246,7 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `deployments.<label>.pipeline` | yes | [name](#name) | Platform pipeline for this deployment. |
 | `deployments.<label>.service` | no | [name](#name) | Logical service target. Required for container-service and forbidden for other workloads. |
 | `infrastructure_grants` | no | map from one of `s3-bucket`, `static-site` to [infrastructure_grant](#infrastructure_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
+| `infrastructure_grants.static-site` | no | [static_site_grant](#static_site_grant) |  |
 | `site` | no | [name](#name) |  |
 | `environments` | no | map from [name](#name) to [name](#name) | Maps environment labels to registered account aliases. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label. |
 | `image_sources` | no | list of [name](#name), distinct items | Image sources permitted for this project. |

@@ -1,4 +1,4 @@
-contract_version = "0.12.0"
+contract_version = "0.13.0"
 project          = "forecast"
 
 # The project cannot select the status pipeline to shorten the API route.

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JAWS project · normalized HCL 0.12.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.12.0"},
+    "project": {"description": "Project ID assigned by the platform project block.", "$ref": "#/$defs/name"},
+    "deployment": {
+      "description": "Named operation that updates an enrolled target.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/operation"}
+    },
+    "job": {
+      "description": "Named operation that runs bounded work.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/operation"}
+    },
+    "resource": {
+      "description": "A requested resource keyed by its stable, case-sensitive logical name. The platform derives its physical name.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/resource"}
+    }
+  },
+  "required": ["contract_version", "project"],
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9]", "not": {"pattern": "[^A-Za-z0-9._-]"}},
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uses": {"description": "Label of a platform resource offering granted to this project.", "$ref": "#/$defs/name"},
+        "environment": {"description": "Environment label granted for the selected offering on this enrollment.", "$ref": "#/$defs/name"}
+      },
+      "required": ["uses", "environment"]
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "description": "Values delegated by the pipeline bound to this named operation in the platform project block. May be omitted when the pipeline requires no inputs.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {
+            "oneOf": [
+              {"type": "string", "minLength": 1},
+              {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -371,3 +371,27 @@ class UpgradeFromV0110(ReleasedFixtures):
             self.old_project_schema.validate(project)
             self.assertEqual(dict(project, contract_version=self.version),
                              read_fixture(EXAMPLES / "projects" / path.name, blocks))
+
+
+class UpgradeManagedHostingFromV0120(ReleasedFixtures):
+    tag = "v0.12.0"
+
+    def test_default_origin_keeps_project_request_and_moves_owner_authority(self):
+        blocks = ["account", "site", "project", "pipeline", "infrastructure"]
+        fixture = "managed-static-site"
+        old = read_fixture(self.previous_examples / fixture / "platform.hcl", blocks)
+        self.old_platform_schema.validate(old)
+        bumped = dict(old, contract_version=self.version)
+        self.assertFalse(self.platform_schema.is_valid(bumped))
+        offers = bumped["infrastructure"]
+        old_origin = offers["public-static-site"]["origin"]
+        offers["public-static-site"]["origin"] = {"uses": old_origin}
+        del offers[old_origin]["site_origin"]
+        grant = bumped["project"]["docs"]["infrastructure_grants"]["s3-bucket"]
+        grant["dependencies"] = {"public-static-site": grant.pop("infrastructure")}
+        self.platform_schema.validate(bumped)
+        self.assertEqual(bumped, read_fixture(EXAMPLES / fixture / "platform.hcl", blocks))
+        project = read_fixture(self.previous_examples / fixture / "project.hcl", ["resource", "deployment"])
+        self.old_project_schema.validate(project)
+        self.assertEqual(dict(project, contract_version=self.version),
+                         read_fixture(EXAMPLES / fixture / "project.hcl", ["resource", "deployment"]))

@@ -17,7 +17,7 @@ func TestSchemas(t *testing.T) {
 }
 
 func TestSchemaVersions(t *testing.T) {
-	for _, version := range []string{"0.11.0", "0.12.0"} {
+	for _, version := range []string{"0.11.0", "0.12.0", "0.13.0"} {
 		fsys, err := contract.SchemasFor(version)
 		if err != nil {
 			t.Fatal(err)
