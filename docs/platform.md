@@ -8,7 +8,7 @@ Start with the platform entry file in your protected platform repository. Each r
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.12.0"
+contract_version = "0.13.0"
 tooling_account  = "tooling"
 registries       = ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "infrastructure", "projects"]
 ```
@@ -441,12 +441,15 @@ Select the project's logical resource label, environment and approved public Rou
 Optionally select a relative HTML error page. The runtime secures the custom hostname with a
 certificate in ACM in `us-east-1`.
 
-Register an S3 offering with `site_origin = true` and a `static-site` offering that names it in `origin`.
-Grant both under `infrastructure_grants`. Both grants must cover the same request label and
-environment. The dedicated origin shares the existing S3 ceiling with other bucket offerings.
+Register a private S3 offering and name it in the default `origin = { uses = "site-bucket" }`
+of the static-site offering. In the S3 kind grant, authorize the offering under
+`dependencies = { "public-static-site" = ["site-bucket"] }`. Add it to the S3
+`infrastructure` list only when the project may request a bucket directly.
+A composed hosting request checks the dependency grant and the bucket declaration's
+direct grant. Both grants must cover the same enrolled environment. The dedicated origin shares the existing S3 ceiling with other bucket offerings.
 Hosting has its own ceiling. Approval required by either grant governs the pair.
 Removing the request retains the site, origin, object versions and both slots.
 
 Keep previously published sites on their existing bindings until an owner reviews and adopts the
 exact live site. Private sites continue to use their separate audience and mount settings.
-[Complete owner declaration](../examples/managed-static-site/platform.hcl)
+[Default origin](../examples/managed-static-site/platform.hcl) · [Caller-selected origin](../examples/managed-static-site/composed-platform.hcl)

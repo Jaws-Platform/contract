@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.12.0",
+  "title": "JAWS platform · normalized HCL 0.13.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.12.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.13.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
@@ -362,28 +362,47 @@
         "icon": {"$ref": "#/$defs/icon"},
         "tags": {"$ref": "#/$defs/tags"},
         "kind": {"description": "Built-in resource kind used for grants and shared quota accounting.", "enum": ["s3-bucket", "static-site"]},
-        "origin": {"description": "For a static-site offering, the label of its dedicated s3-bucket offering. The project needs both grants for the same environment and logical label.", "$ref": "#/$defs/name"},
+        "origin": {
+          "description": "Default private bucket offering for this site. A caller may select another explicitly authorized origin.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"uses": {"$ref": "#/$defs/name"}},
+          "required": ["uses"]
+        },
         "visibility": {"description": "The bucket must remain private.", "const": "private"},
-        "site_origin": {"description": "True reserves this S3 offering for a static-site dependency. Omission allows direct bucket requests.", "const": true},
         "versioning": {"description": "Object versioning is enabled, including when the field is omitted.", "const": true, "default": true},
         "on_removal": {"description": "Removing the declaration retains the infrastructure, object versions and occupied slots.", "const": "retain"}
       },
       "required": ["kind", "on_removal"],
       "if": {"properties": {"kind": {"const": "static-site"}}},
-      "then": {"required": ["origin"], "not": {"anyOf": [{"required": ["visibility"]}, {"required": ["versioning"]}, {"required": ["site_origin"]}]}},
+      "then": {"required": ["origin"], "not": {"anyOf": [{"required": ["visibility"]}, {"required": ["versioning"]}]}},
       "else": {"required": ["visibility"], "not": {"required": ["origin"]}}
+    },
+    "static_site_grant": {
+      "description": "Direct hosting grant. The paired S3 grant carries dependency permissions.",
+      "type": "object",
+      "required": ["infrastructure"],
+      "not": {"required": ["dependencies"]}
     },
     "infrastructure_grant": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "infrastructure": {"description": "Offering labels that must resolve to the kind named by the grant.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true},
+        "dependencies": {
+          "description": "S3 dependencies approved for each static-site offering. This authorizes use as an origin. A separately declared bucket also requires its own direct grant.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/name"}}
+        },
         "environments": {"description": "Environment labels on this enrollment that map to registered accounts.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true},
         "max_per_project": {"description": "One ceiling for this project and kind across all offerings and environments. Each in-flight, ready or retained bucket occupies one slot. Zero pauses creation.", "type": "integer", "minimum": 0},
         "allowed_names": {"description": "Exact, case-sensitive logical resource labels. Omission delegates the choice of any valid label. Listing a name reserves no capacity.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true},
         "approval_required_in": {"description": "Granted environments that require protected approval of the reviewed plan before reserving capacity or making changes. Omission requires no additional approval.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true}
       },
-      "required": ["infrastructure", "environments", "max_per_project"]
+      "required": ["environments", "max_per_project"],
+      "anyOf": [{"required": ["infrastructure"]}, {"required": ["dependencies"]}]
     },
     "project": {
       "type": "object",
@@ -430,7 +449,10 @@
           "description": "Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind.",
           "type": "object",
           "propertyNames": {"enum": ["s3-bucket", "static-site"]},
-          "additionalProperties": {"$ref": "#/$defs/infrastructure_grant"}
+          "additionalProperties": {"$ref": "#/$defs/infrastructure_grant"},
+          "properties": {
+            "static-site": {"$ref": "#/$defs/static_site_grant"}
+          }
         },
         "site": {"$ref": "#/$defs/name"},
         "environments": {

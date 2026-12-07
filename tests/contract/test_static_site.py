@@ -18,9 +18,32 @@ class ManagedStaticSite(unittest.TestCase):
         enrollment = self.owner["project"]["docs"]
         request = self.project["resource"]["web"]
         self.assertIsNone(resource_denial(self.owner, enrollment, "web", request))
-        self.assertIsNone(resource_denial(self.owner, enrollment, "web",
-                                           dict(request, uses=offering["origin"])))
+        s3 = enrollment["infrastructure_grants"]["s3-bucket"]
+        self.assertEqual(s3["dependencies"][request["uses"]], [offering["origin"]["uses"]])
+        self.assertNotIn("infrastructure", s3)
         self.assertEqual(self.project["deployment"]["publish"], {"inputs": {"directory": "site"}})
+
+    def test_composed_fixtures_and_old_syntax(self):
+        directory = EXAMPLES / "managed-static-site"
+        owner = read_fixture(directory / "composed-platform.hcl",
+                             ["account", "site", "project", "pipeline", "infrastructure"])
+        self.schema.validate(owner)
+        s3 = owner["project"]["docs"]["infrastructure_grants"]["s3-bucket"]
+        self.assertEqual(s3["infrastructure"], ["site-bucket"])
+        self.assertEqual(s3["dependencies"]["public-static-site"], ["site-bucket"])
+        self.assertIn("origin      = resource.content.origin",
+                      (directory / "composed-project.hcl").read_text())
+        project = deepcopy(self.project)
+        schema = validator("project")
+        note = project["resource"]["web"]
+        for invalid in ("resource.content.origin", {"resource": "content", "capability": "arn"}):
+            with self.subTest(origin=invalid):
+                note["origin"] = invalid
+                self.assertFalse(schema.is_valid(project))
+        note["origin"] = {"resource": "content", "capability": "origin"}
+        schema.validate(project)
+        owner["infrastructure"]["public-static-site"]["origin"] = "site-bucket"
+        self.assertFalse(self.schema.is_valid(owner))
 
     def test_invalid_kind_settings_and_private_hosting(self):
         for block, patch in [

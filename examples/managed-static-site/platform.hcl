@@ -1,4 +1,4 @@
-contract_version = "0.12.0"
+contract_version = "0.13.0"
 tooling_account  = "tooling"
 
 account "tooling" {
@@ -12,13 +12,12 @@ account "production" {
 infrastructure "site-bucket" {
   kind       = "s3-bucket"
   visibility = "private"
-  site_origin = true
   on_removal = "retain"
 }
 
 infrastructure "public-static-site" {
   kind       = "static-site"
-  origin     = "site-bucket"
+  origin     = { uses = "site-bucket" }
   on_removal = "retain"
 }
 
@@ -45,7 +44,7 @@ project "docs" {
 
   infrastructure_grants = {
     "s3-bucket" = {
-      infrastructure       = ["site-bucket"]
+      dependencies         = { "public-static-site" = ["site-bucket"] }
       environments         = ["prod"]
       max_per_project      = 2
       allowed_names        = ["web"]

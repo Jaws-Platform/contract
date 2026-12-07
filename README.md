@@ -22,7 +22,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and ownership rules. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.12.0"
+contract_version = "0.13.0"
 project          = "docs"
 
 deployment "publish" {
@@ -57,6 +57,17 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
+
+## Upgrade from 0.12.0
+
+Update both declaration headers to `0.13.0`. On each managed static-site offering,
+change `origin = "site-bucket"` to `origin = { uses = "site-bucket" }`. Remove `site_origin`
+from the corresponding bucket offering. In each enrolled S3 grant, move the hosting-only
+bucket offering from the direct `infrastructure` list into
+`dependencies = { "public-static-site" = ["site-bucket"] }`. Keep the direct list for
+each bucket the project may request itself. Existing projects can keep their single
+hosting resource. Review both grants and quota limits with the enrolled owner.
+[Implicit owner example](examples/managed-static-site/platform.hcl) · [Composed owner example](examples/managed-static-site/composed-platform.hcl)
 
 ## Upgrade from 0.11.0
 

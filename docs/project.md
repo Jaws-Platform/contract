@@ -4,7 +4,7 @@ Keep your project declaration alongside the code it describes. Set `project` to 
 
 Account contacts belong to the platform owner. Project HCL cannot set contact records, select defaults or opt an account out of contact management. [Rejected project declaration](../examples/rejected/account-contacts.hcl)
 
-For a platform upgrading from 0.11.0, update your version to 0.12.0 together with the owner. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0110)
+For a platform upgrading from 0.12.0, update your version to 0.13.0 together with the owner. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0120)
 
 ## Request a private bucket
 
@@ -12,7 +12,7 @@ The reports team needs storage before it has a deployment or job. Its entire dec
 
 <!-- example: projects/reports.hcl -->
 ```hcl
-contract_version = "0.12.0"
+contract_version = "0.13.0"
 project          = "reports"
 
 resource "results" {
@@ -41,7 +41,7 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.12.0"
+contract_version = "0.13.0"
 project          = "docs"
 
 deployment "publish" {
@@ -58,7 +58,7 @@ The forecast team declares a training job and two deployments. Submitting `train
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.12.0"
+contract_version = "0.13.0"
 project          = "forecast"
 
 job "train" {
@@ -104,3 +104,27 @@ deployment "publish" {
 The same declaration represents an existing site after the owner adopts it. An existing publisher
 can continue to use its approved destination while the owner prepares the handoff.
 [Complete project declaration](../examples/managed-static-site/project.hcl) · [Owner example](../examples/managed-static-site/platform.hcl)
+
+
+### Compose the origin explicitly
+
+The one-resource form uses the default origin chosen by the owner. To select a separately
+granted bucket in the same project and environment, use an unquoted traversal.
+
+```hcl
+resource "content" {
+  uses        = "site-bucket"
+  environment = "prod"
+}
+
+resource "web" {
+  uses        = "public-static-site"
+  environment = "prod"
+  origin      = resource.content.origin
+}
+```
+
+The bucket uses one S3 slot and the site uses one hosting slot. A ready compatible bucket
+keeps its original S3 slot when attached. The owner reviews the exact portion of the
+bucket eligible for public serving.
+[Composed declaration](../examples/managed-static-site/composed-project.hcl)
