@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.13.0](https://github.com/Jaws-Platform/contract/compare/v0.12.0...v0.13.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** define explicit static site origin references ([#29](https://github.com/Jaws-Platform/contract/issues/29))
+
+### Features
+
+* **schema:** define explicit static site origin references ([#29](https://github.com/Jaws-Platform/contract/issues/29)) ([f9688e6](https://github.com/Jaws-Platform/contract/commit/f9688e62408c7262f8d83ed3e3671eaade99b847))
+
 ## [0.12.0](https://github.com/Jaws-Platform/contract/compare/v0.11.0...v0.12.0) (2026-12-07)
 
 
