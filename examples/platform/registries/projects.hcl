@@ -25,7 +25,7 @@ project "reports" {
   repository   = "https://git.example.org/teams/reports"
   environments = { dev = "development", stage = "staging", prod = "production" }
 
-  resource_grants = {
+  infrastructure_grants = {
     "s3-bucket" = {
       infrastructure       = ["private-bucket"]
       environments         = ["dev", "prod"]
@@ -41,7 +41,7 @@ project "cost-reports" {
   name_prefix  = "finance"
   environments = { dev = "development", prod = "production" }
 
-  resource_grants = {
+  infrastructure_grants = {
     "s3-bucket" = {
       infrastructure       = ["private-bucket"]
       environments         = ["dev", "prod"]

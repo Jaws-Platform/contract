@@ -1,6 +1,8 @@
 package contract_test
 
 import (
+	"io/fs"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -14,8 +16,27 @@ func TestSchemas(t *testing.T) {
 	}
 }
 
+func TestSchemaVersions(t *testing.T) {
+	for _, version := range []string{"0.11.0", "0.12.0"} {
+		fsys, err := contract.SchemasFor(version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, kind := range []string{"platform", "project"} {
+			raw, err := fs.ReadFile(fsys, kind+".schema.json")
+			if err != nil || !strings.Contains(string(raw), `"const": "`+version+`"`) {
+				t.Fatalf("%s %s: unexpected schema, %v", version, kind, err)
+			}
+		}
+	}
+	if _, err := contract.SchemasFor("0.10.0"); err == nil {
+		t.Fatal("unsupported version resolved")
+	}
+}
+
 func TestExamples(t *testing.T) {
 	if err := fstest.TestFS(examples.Files(), "applications/platform.hcl", "applications/project.hcl",
+		"managed-static-site/platform.hcl", "managed-static-site/project.hcl",
 		"applications/registries/applications.hcl", "applications/registries/projects.hcl",
 		"applications/registries/infrastructure.hcl", "applications/registries/organizations.hcl",
 		"platform/platform.hcl", "platform/registries/projects.hcl",

@@ -6,7 +6,7 @@
 [![CI](https://github.com/Jaws-Platform/contract/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/Jaws-Platform/contract/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Jaws-Platform/contract/blob/main/LICENSE)
 
-The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage. The platform owner can declare workforce access, native directory group rosters and desired AWS account contacts. Account contact preview and apply require a supporting owner-operated executor.
+The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage and managed public hosting. The platform owner can declare workforce access, native directory group rosters and desired AWS account contacts. Account contact preview and apply require a supporting owner-operated executor.
 
 ## Documentation
 
@@ -22,7 +22,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and ownership rules. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.11.0"
+contract_version = "0.12.0"
 project          = "docs"
 
 deployment "publish" {
@@ -39,7 +39,7 @@ The platform binds `docs.deployments.publish` to the `public-site` pipeline. The
 | [Pipelines](examples/platform/registries/pipelines.hcl) | Each `pipeline` selects a built-in `workload`, lists delegated `project_inputs` and defines policy such as release gates. |
 | [Applications](examples/applications/registries/applications.hcl) | Each `application` sets the region and maps environments to AWS accounts for one or more projects. A project selects a subset with `targets`. |
 | [Projects](examples/platform/registries/projects.hcl) | Each `project` identifies the project's repository by its full HTTPS URL. Its optional `jobs` and `deployments` maps bind exact operation labels to pipelines. It can also grant resource offerings, bind a site and choose a project-wide name prefix, approved image sources and environment accounts. |
-| [Infrastructure](examples/platform/registries/infrastructure.hcl) | Each `infrastructure` names an offering. The `private-bucket` offering fixes private visibility, versioning and retention. |
+| [Infrastructure](examples/platform/registries/infrastructure.hcl) | Each `infrastructure` names an offering. S3 offerings fix private visibility, versioning and retention. A static-site offering names its private origin offering. |
 | [Sites](examples/platform/registries/sites.hcl) | Each `site` defines its URL and publisher ownership as exact keys, globs, or both. A private site also specifies its audience. |
 | [Compute profiles](examples/platform/registries/profiles.hcl) | Each `profile` fixes an instance type, purchase option and runtime limit. The example trainer selects `gpu-small` through a delegated input. |
 | [Accounts](examples/platform/registries/accounts.hcl) | Each `account` gives an existing AWS account a local alias for tooling or an environment. An optional nested `access` block grants people or groups a permission set on that account. The examples use fictional IDs. |
@@ -57,6 +57,17 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
+
+## Upgrade from 0.11.0
+
+Update the platform and repository version headers to `0.12.0` together. Rename each owner
+project's `resource_grants` field to `infrastructure_grants`. Keep the kind keys, offering names,
+environments, limits, allowed names, approval requirements and logical resource labels.
+The `infrastructure.hcl` registry and the grant's `infrastructure` list keep their v0.11.0 names.
+Existing publish deployments and their owner bindings carry forward. A managed site requires
+an explicit owner hosting binding and grants. An existing site can continue publishing on its
+current binding until an owner completes the managed hosting handoff.
+[Tagged upgrade checks](tests/contract/test_upgrade.py) · [Managed hosting example](examples/managed-static-site)
 
 ## Upgrade from 0.10.0
 

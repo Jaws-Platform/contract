@@ -33,7 +33,7 @@ class ApplicationPlacement(unittest.TestCase):
         self.assertIsNone(resource_denial(self.platform, self.datasets, "inputs", project["resource"]["inputs"]))
         models = self.platform["project"]["models"]
         self.assertEqual(project_environments(self.platform, models), {"dev": "development"})
-        self.assertIsNone(models.get("resource_grants"))
+        self.assertIsNone(models.get("infrastructure_grants"))
 
         self.platform["account"]["staging"] = {"aws_account_id": "444444444444"}
         self.app["environments"]["stage"] = "staging"
@@ -112,7 +112,7 @@ class ApplicationPlacement(unittest.TestCase):
             self.assertFalse(self.schema.is_valid(dict(self.platform, registries=[name])))
         for key in ("onboarding", "resource_type"):
             self.assertFalse(self.schema.is_valid({**self.platform, key: {}}))
-        grants = deepcopy(self.datasets["resource_grants"])
+        grants = deepcopy(self.datasets["infrastructure_grants"])
         grants["s3-bucket"]["resource_types"] = grants["s3-bucket"].pop("infrastructure")
-        self.datasets["resource_grants"] = grants
+        self.datasets["infrastructure_grants"] = grants
         self.assertFalse(self.schema.is_valid(self.platform))

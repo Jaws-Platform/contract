@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.11.0",
+  "title": "JAWS platform · normalized HCL 0.12.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.11.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.12.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
@@ -291,6 +291,18 @@
           "not": {"pattern": "\\s"},
           "description": "The usual HTTPS site address displayed in the local preview."
         },
+        "hosting": {
+          "description": "Optional owner binding to a managed public hosting request. The URL must be the HTTPS root of the chosen hostname.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "resource": {"description": "Exact logical resource label permitted to provision this site.", "$ref": "#/$defs/name"},
+            "environment": {"description": "Enrolled environment that hosts the site and origin.", "$ref": "#/$defs/name"},
+            "hosted_zone_id": {"description": "Approved public Route 53 hosted zone containing this hostname.", "type": "string", "pattern": "^Z[A-Z0-9]+$"},
+            "error_page": {"description": "Optional relative page to serve with HTTP 404 for a missing path.", "type": "string", "pattern": "^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*[.]html$"}
+          },
+          "required": ["resource", "environment", "hosted_zone_id"]
+        },
         "owned_files": {
           "type": "array",
           "uniqueItems": true,
@@ -337,7 +349,8 @@
           }
         }
       },
-      "required": ["url"]
+      "required": ["url"],
+      "not": {"anyOf": [{"required": ["hosting", "audience"]}, {"required": ["hosting", "mounts"]}]}
     },
     "infrastructure": {
       "type": "object",
@@ -348,14 +361,19 @@
         "homepage": {"$ref": "#/$defs/homepage"},
         "icon": {"$ref": "#/$defs/icon"},
         "tags": {"$ref": "#/$defs/tags"},
-        "kind": {"description": "Built-in resource kind used for grants and shared quota accounting.", "const": "s3-bucket"},
+        "kind": {"description": "Built-in resource kind used for grants and shared quota accounting.", "enum": ["s3-bucket", "static-site"]},
+        "origin": {"description": "For a static-site offering, the label of its dedicated s3-bucket offering. The project needs both grants for the same environment and logical label.", "$ref": "#/$defs/name"},
         "visibility": {"description": "The bucket must remain private.", "const": "private"},
+        "site_origin": {"description": "True reserves this S3 offering for a static-site dependency. Omission allows direct bucket requests.", "const": true},
         "versioning": {"description": "Object versioning is enabled, including when the field is omitted.", "const": true, "default": true},
-        "on_removal": {"description": "Removing the declaration retains the managed bucket, its object versions and its occupied slot.", "const": "retain"}
+        "on_removal": {"description": "Removing the declaration retains the infrastructure, object versions and occupied slots.", "const": "retain"}
       },
-      "required": ["kind", "visibility", "on_removal"]
+      "required": ["kind", "on_removal"],
+      "if": {"properties": {"kind": {"const": "static-site"}}},
+      "then": {"required": ["origin"], "not": {"anyOf": [{"required": ["visibility"]}, {"required": ["versioning"]}, {"required": ["site_origin"]}]}},
+      "else": {"required": ["visibility"], "not": {"required": ["origin"]}}
     },
-    "resource_grant": {
+    "infrastructure_grant": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -408,11 +426,11 @@
             "required": ["pipeline"]
           }
         },
-        "resource_grants": {
+        "infrastructure_grants": {
           "description": "Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind.",
           "type": "object",
-          "propertyNames": {"const": "s3-bucket"},
-          "additionalProperties": {"$ref": "#/$defs/resource_grant"}
+          "propertyNames": {"enum": ["s3-bucket", "static-site"]},
+          "additionalProperties": {"$ref": "#/$defs/infrastructure_grant"}
         },
         "site": {"$ref": "#/$defs/name"},
         "environments": {

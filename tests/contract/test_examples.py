@@ -93,7 +93,7 @@ def project_environments(platform, entry):
 def check_grant_references(platform, enrollment):
     """Check the grant references that normalized JSON Schema cannot resolve."""
     environments = project_environments(platform, enrollment)
-    for kind, grant in enrollment.get("resource_grants", {}).items():
+    for kind, grant in enrollment.get("infrastructure_grants", {}).items():
         for label in grant["infrastructure"]:
             offering = platform.get("infrastructure", {}).get(label)
             if not offering or offering["kind"] != kind:
@@ -141,9 +141,9 @@ def resource_denial(platform, enrollment, name, resource):
     offering = platform.get("infrastructure", {}).get(resource["uses"])
     if offering is None:
         return "uses"
-    grant = enrollment.get("resource_grants", {}).get(offering["kind"])
+    grant = enrollment.get("infrastructure_grants", {}).get(offering["kind"])
     if grant is None:
-        return "resource_grants"
+        return "infrastructure_grants"
     if resource["uses"] not in grant["infrastructure"]:
         return "infrastructure"
     if resource["environment"] not in grant["environments"]:
@@ -308,7 +308,7 @@ class PublicExamples(unittest.TestCase):
         enrollment = self.platform["project"][project["project"]]
         self.assertNotIn("jobs", enrollment)
         self.assertNotIn("deployments", enrollment)
-        grant = enrollment["resource_grants"]["s3-bucket"]
+        grant = enrollment["infrastructure_grants"]["s3-bucket"]
         resource = project["resource"]["results"]
         self.assertIsNone(resource_denial(self.platform, enrollment, "results", resource))
         self.assertIn(resource["environment"], grant["approval_required_in"])
@@ -345,8 +345,8 @@ class PublicExamples(unittest.TestCase):
                        7, True, None, {"prod": "finance"}):
             with self.subTest(invalid=prefix):
                 self.assertFalse(accepts(dict(enrollment, name_prefix=prefix)))
-        grant = enrollment["resource_grants"]["s3-bucket"]
-        self.assertFalse(accepts(dict(enrollment, resource_grants={
+        grant = enrollment["infrastructure_grants"]["s3-bucket"]
+        self.assertFalse(accepts(dict(enrollment, infrastructure_grants={
             "s3-bucket": dict(grant, name_prefix="finance")
         })))
         self.assertFalse(self.platform_schema.is_valid(dict(platform, name_prefix="finance")))
@@ -355,7 +355,7 @@ class PublicExamples(unittest.TestCase):
 
     def test_rejected_bucket_requests(self):
         for fixture, field in [
-            ("absent-grant", "resource_grants"), ("environment", "environments"),
+            ("absent-grant", "infrastructure_grants"), ("environment", "environments"),
             ("name", "allowed_names"),
         ]:
             with self.subTest(fixture=fixture):
@@ -410,12 +410,12 @@ class PublicExamples(unittest.TestCase):
 
     def test_bucket_grant_shape(self):
         enrollment = self.platform["project"]["reports"]
-        grant = enrollment["resource_grants"]["s3-bucket"]
+        grant = enrollment["infrastructure_grants"]["s3-bucket"]
 
         def accepts(grants):
             hub = {
                 "contract_version": self.platform["contract_version"],
-                "project": {"reports": {**enrollment, "resource_grants": grants}},
+                "project": {"reports": {**enrollment, "infrastructure_grants": grants}},
             }
             return self.platform_schema.is_valid(hub)
 
@@ -441,13 +441,13 @@ class PublicExamples(unittest.TestCase):
 
     def test_unresolved_grant_references(self):
         enrollment = self.platform["project"]["reports"]
-        grant = enrollment["resource_grants"]["s3-bucket"]
+        grant = enrollment["infrastructure_grants"]["s3-bucket"]
         for field, value in [
             ("infrastructure", ["missing-offering"]), ("environments", ["missing-environment"]),
             ("approval_required_in", ["stage"]),
         ]:
             with self.subTest(field=field):
-                registration = {**enrollment, "resource_grants": {"s3-bucket": {**grant, field: value}}}
+                registration = {**enrollment, "infrastructure_grants": {"s3-bucket": {**grant, field: value}}}
                 with self.assertRaisesRegex(ValueError, field):
                     check_grant_references(self.platform, registration)
         with self.assertRaisesRegex(ValueError, "environments"):
@@ -456,7 +456,7 @@ class PublicExamples(unittest.TestCase):
 
     def test_offering_aliases_share_the_project_kind_grant(self):
         enrollment = self.platform["project"]["reports"]
-        grant = enrollment["resource_grants"]["s3-bucket"]
+        grant = enrollment["infrastructure_grants"]["s3-bucket"]
         offerings = dict(self.platform["infrastructure"])
         offerings["second-bucket"] = offerings["private-bucket"]
         platform = {**self.platform, "infrastructure": offerings}
@@ -466,7 +466,7 @@ class PublicExamples(unittest.TestCase):
         del shared["allowed_names"]
         for limit, denial in [(2, None), (0, "max_per_project")]:
             grants = {"s3-bucket": {**shared, "max_per_project": limit}}
-            registration = {**enrollment, "resource_grants": grants}
+            registration = {**enrollment, "infrastructure_grants": grants}
             check_grant_references(platform, registration)
             for offering, environment in [("second-bucket", "dev"), ("private-bucket", "prod")]:
                 with self.subTest(offering=offering, environment=environment, limit=limit):

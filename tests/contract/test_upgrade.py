@@ -26,6 +26,14 @@ def rename_registries(platform):
     for project in upgraded["project"].values():
         for grant in project.get("resource_grants", {}).values():
             grant["infrastructure"] = grant.pop("resource_types")
+    return rename_grants(upgraded)
+
+
+def rename_grants(platform):
+    upgraded = deepcopy(platform)
+    for project in upgraded["project"].values():
+        if "resource_grants" in project:
+            project["infrastructure_grants"] = project.pop("resource_grants")
     return upgraded
 
 
@@ -88,14 +96,14 @@ class UpgradeFromV040(ReleasedFixtures):
         for project in self.previous_platform["onboarding"]:
             with self.subTest(project=project):
                 enrollment = self.current_platform["project"][project]
-                self.assertNotIn("resource_grants", enrollment)
+                self.assertNotIn("infrastructure_grants", enrollment)
                 self.assertEqual(resource_denial(self.current_platform, enrollment, "results", resource),
-                                 "resource_grants")
+                                 "infrastructure_grants")
 
     def test_old_reader_rejects_new_restriction_even_at_old_version(self):
         # Keep the old version and all other old fields to isolate the unsupported rule.
         enrollment = dict(self.previous_platform["onboarding"]["forecast"])
-        enrollment["resource_grants"] = self.current_platform["project"]["reports"]["resource_grants"]
+        enrollment["resource_grants"] = self.current_platform["project"]["reports"]["infrastructure_grants"]
         hub = dict(self.previous_platform, onboarding={"forecast": enrollment})
         errors = list(self.old_platform_schema.iter_errors(hub))
         self.assertEqual(len(errors), 1)
@@ -174,7 +182,7 @@ class NamedOperationUpgrade:
                 self.project_schema.validate(new)
                 enrollment = self.current_platform["project"][path.stem]
                 released = rename_registries(old_platform)["project"][path.stem]
-                for field in ["repository", "site", "resource_grants", "name_prefix", "image_sources"]:
+                for field in ["repository", "site", "infrastructure_grants", "name_prefix", "image_sources"]:
                     self.assertEqual(enrollment.get(field), released.get(field), field)
                 self.assertEqual(new.get("resource"), old.get("resource"))
                 if "deployment" in old or "job" in old:
@@ -344,3 +352,22 @@ class UpgradeFromV0100(ReleasedFixtures):
                 upgraded = dict(original, contract_version=self.version)
                 self.project_schema.validate(upgraded)
                 self.assertEqual(upgraded, read_fixture(EXAMPLES / "projects" / path.name, kinds))
+
+
+class UpgradeFromV0110(ReleasedFixtures):
+    tag = "v0.11.0"
+
+    def test_rename_only_preserves_existing_policy_and_requests(self):
+        self.old_platform_schema.validate(self.previous_platform)
+        old = dict(self.previous_platform, contract_version=self.version)
+        self.assertFalse(self.platform_schema.is_valid(old))
+        self.assertEqual(rename_grants(old), self.current_platform)
+        self.platform_schema.validate(rename_grants(old))
+        self.assertFalse(self.old_platform_schema.is_valid(
+            dict(self.current_platform, contract_version="0.11.0")))
+        for path in self.previous_examples.joinpath("projects").glob("*.hcl"):
+            blocks = ["deployment", "job", "resource"]
+            project = read_fixture(path, blocks)
+            self.old_project_schema.validate(project)
+            self.assertEqual(dict(project, contract_version=self.version),
+                             read_fixture(EXAMPLES / "projects" / path.name, blocks))
