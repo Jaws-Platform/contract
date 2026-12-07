@@ -8,7 +8,7 @@ Start with the platform entry file in your protected platform repository. Each r
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.11.0"
+contract_version = "0.12.0"
 tooling_account  = "tooling"
 registries       = ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "infrastructure", "projects"]
 ```
@@ -47,7 +47,7 @@ project "datasets" {
   application = "research"
   targets     = ["prod"]
 
-  resource_grants = {
+  infrastructure_grants = {
     "s3-bucket" = {
       infrastructure       = ["private-bucket"]
       environments         = ["prod"]
@@ -300,7 +300,7 @@ project "reports" {
   repository   = "https://git.example.org/teams/reports"
   environments = { dev = "development", stage = "staging", prod = "production" }
 
-  resource_grants = {
+  infrastructure_grants = {
     "s3-bucket" = {
       infrastructure       = ["private-bucket"]
       environments         = ["dev", "prod"]
@@ -316,7 +316,7 @@ project "cost-reports" {
   name_prefix  = "finance"
   environments = { dev = "development", prod = "production" }
 
-  resource_grants = {
+  infrastructure_grants = {
     "s3-bucket" = {
       infrastructure       = ["private-bucket"]
       environments         = ["dev", "prod"]
@@ -363,7 +363,7 @@ infrastructure "private-bucket" {
 ```
 <!-- end example -->
 
-In the projects example above, `reports` omits both operation maps. Its `resource_grants["s3-bucket"]` grants creation through the listed offerings in the listed environments. Each list must be nonempty and distinct. Resolve every offering to this kind and every environment through this enrollment to a registered account. A site binding, named operation grant or permission to write objects grants no bucket creation rights.
+In the projects example above, `reports` omits both operation maps. Its `infrastructure_grants["s3-bucket"]` grants creation through the listed offerings in the listed environments. Each list must be nonempty and distinct. Resolve every offering to this kind and every environment through this enrollment to a registered account. A site binding, named operation grant or permission to write objects grants no bucket creation rights.
 
 | Grant field | Effect for the reports team |
 | --- | --- |
@@ -432,3 +432,21 @@ For the same repository, `api-release` specifies dev, the project's acceptance t
 Set the complete service route in the ordered `stages` list. A dev experiment or production-only service has one target. Multi-stage routes run forward and end in prod. A three-account service uses dev, stage and prod, with each test, bake or approval attached to its target. The project may supply the delegated acceptance test. Admission and execution must separately verify the service target grant, bind the full route and its policy revision to one submitted digest and check prerequisites before changing each account. Schema conformance demonstrates the policy declaration. It grants no execution authority.
 
 Look up each registry field, conditional pipeline requirement and gate form in the [platform field reference](reference/platform.md).
+
+
+## Grant managed public hosting
+
+Bind one enrolled project to a public site with an HTTPS root URL and a `hosting` object.
+Select the project's logical resource label, environment and approved public Route 53 zone.
+Optionally select a relative HTML error page. The runtime secures the custom hostname with a
+certificate in ACM in `us-east-1`.
+
+Register an S3 offering with `site_origin = true` and a `static-site` offering that names it in `origin`.
+Grant both under `infrastructure_grants`. Both grants must cover the same request label and
+environment. The dedicated origin shares the existing S3 ceiling with other bucket offerings.
+Hosting has its own ceiling. Approval required by either grant governs the pair.
+Removing the request retains the site, origin, object versions and both slots.
+
+Keep previously published sites on their existing bindings until an owner reviews and adopts the
+exact live site. Private sites continue to use their separate audience and mount settings.
+[Complete owner declaration](../examples/managed-static-site/platform.hcl)

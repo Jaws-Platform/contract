@@ -3,7 +3,7 @@ project "datasets" {
   application = "research"
   targets     = ["prod"]
 
-  resource_grants = {
+  infrastructure_grants = {
     "s3-bucket" = {
       infrastructure       = ["private-bucket"]
       environments         = ["prod"]

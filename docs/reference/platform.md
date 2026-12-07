@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.11.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.12.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.11.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.12.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `projects`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -183,6 +183,11 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
 | `url` | yes | string, format `uri`, matches `^https://[^\s/?#@]+(?:/[^\s?#]*)?$`, excludes pattern `\s` | The usual HTTPS site address displayed in the local preview. |
+| `hosting` | no | object | Optional owner binding to a managed public hosting request. The URL must be the HTTPS root of the chosen hostname. |
+| `hosting.resource` | yes | [name](#name) | Exact logical resource label permitted to provision this site. |
+| `hosting.environment` | yes | [name](#name) | Enrolled environment that hosts the site and origin. |
+| `hosting.hosted_zone_id` | yes | string, matches `^Z[A-Z0-9]+$` | Approved public Route 53 hosted zone containing this hostname. |
+| `hosting.error_page` | no | string, matches `^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*[.]html$` | Optional relative page to serve with HTTP 404 for a missing path. |
 | `owned_files` | no | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f]\|(?:^\|/)\.{1,2}(?:/\|$)`, distinct items | Exact keys this publisher may add, overwrite or propose to remove. An explicit empty list on its own grants no keys. Other keys follow any configured owned_paths. |
 | `owned_paths` | no | list of string, matches `^[^/]+(?:/[^/]+)*$`, excludes pattern `[\\\u0000-\u001f\u007f?\[\]]\|(?:^\|/)\.{1,2}(?:/\|$)\|(?:^\|/)(?:[^/]+\*\*[^/]*\|\*\*[^/]+)(?:/\|$)`, min items `1`, distinct items | Exact relative paths and wildcard patterns within the publish directory. A single * stays within one segment and ** matches zero or more segments. Omitting both owned_paths and owned_files gives the publisher its entire bound publish directory, subject to the ownership record. |
 | `immutable_paths` | no | list of string, min length `1`, distinct items | Cache-policy patterns for site assets. The ownership fields control file ownership. |
@@ -200,12 +205,14 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `homepage` | no | [homepage](#homepage) |  |
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
-| `kind` | yes | `"s3-bucket"` | Built-in resource kind used for grants and shared quota accounting. |
-| `visibility` | yes | `"private"` | The bucket must remain private. |
+| `kind` | yes | one of `s3-bucket`, `static-site` | Built-in resource kind used for grants and shared quota accounting. |
+| `origin` | no | [name](#name) | For a static-site offering, the label of its dedicated s3-bucket offering. The project needs both grants for the same environment and logical label. |
+| `visibility` | no | `"private"` | The bucket must remain private. |
+| `site_origin` | no | `true` | True reserves this S3 offering for a static-site dependency. Omission allows direct bucket requests. |
 | `versioning` | no | `true` | Object versioning is enabled, including when the field is omitted. |
-| `on_removal` | yes | `"retain"` | Removing the declaration retains the managed bucket, its object versions and its occupied slot. |
+| `on_removal` | yes | `"retain"` | Removing the declaration retains the infrastructure, object versions and occupied slots. |
 
-## resource_grant
+## infrastructure_grant
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
@@ -233,7 +240,7 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `deployments` | no | map from [name](#name) to object | Named deployments this repository may request. The owner binds each operation to its pipeline and target. |
 | `deployments.<label>.pipeline` | yes | [name](#name) | Platform pipeline for this deployment. |
 | `deployments.<label>.service` | no | [name](#name) | Logical service target. Required for container-service and forbidden for other workloads. |
-| `resource_grants` | no | map from `"s3-bucket"` to [resource_grant](#resource_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
+| `infrastructure_grants` | no | map from one of `s3-bucket`, `static-site` to [infrastructure_grant](#infrastructure_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
 | `site` | no | [name](#name) |  |
 | `environments` | no | map from [name](#name) to [name](#name) | Maps environment labels to registered account aliases. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label. |
 | `image_sources` | no | list of [name](#name), distinct items | Image sources permitted for this project. |

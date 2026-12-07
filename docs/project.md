@@ -4,7 +4,7 @@ Keep your project declaration alongside the code it describes. Set `project` to 
 
 Account contacts belong to the platform owner. Project HCL cannot set contact records, select defaults or opt an account out of contact management. [Rejected project declaration](../examples/rejected/account-contacts.hcl)
 
-For a platform upgrading from 0.10.0, update your version to 0.11.0 together with the owner. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0100)
+For a platform upgrading from 0.11.0, update your version to 0.12.0 together with the owner. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0110)
 
 ## Request a private bucket
 
@@ -12,7 +12,7 @@ The reports team needs storage before it has a deployment or job. Its entire dec
 
 <!-- example: projects/reports.hcl -->
 ```hcl
-contract_version = "0.11.0"
+contract_version = "0.12.0"
 project          = "reports"
 
 resource "results" {
@@ -41,7 +41,7 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.11.0"
+contract_version = "0.12.0"
 project          = "docs"
 
 deployment "publish" {
@@ -58,7 +58,7 @@ The forecast team declares a training job and two deployments. Submitting `train
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.11.0"
+contract_version = "0.12.0"
 project          = "forecast"
 
 job "train" {
@@ -81,3 +81,26 @@ deployment "release-status" {}
 When a declaration is rejected, check the repository’s project registration, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Projects](../examples/platform/registries/projects.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
 
 When upgrading from 0.5.0 or 0.6.0 to 0.7.0, compare each old job or deployment `uses` value with the owner's new grant before removing that field. Preserve resource `uses` and coordinate any resource environment rename with the owner. The owner sets the entire release route and its gates on the pipeline. A project cannot request selected stages in `inputs`. The candidate 0.8.0 adds workforce grants to the platform interface. A 0.7.0 project updates its version field when its platform adopts a compatible consumer. [Upgrade guide](../README.md#upgrade-from-070)
+
+
+## Request managed public hosting
+
+Add a resource that selects the granted site offering and environment. The owner sets the logical
+site binding and hostname. Core admits one hosting slot and one S3 slot for the dedicated private,
+versioned origin. Provisioning can finish before the first build. After Core verifies readiness,
+publish your built directory through the existing deployment.
+
+```hcl
+resource "web" {
+  uses        = "public-static-site"
+  environment = "prod"
+}
+
+deployment "publish" {
+  inputs = { directory = "site" }
+}
+```
+
+The same declaration represents an existing site after the owner adopts it. An existing publisher
+can continue to use its approved destination while the owner prepares the handoff.
+[Complete project declaration](../examples/managed-static-site/project.hcl) · [Owner example](../examples/managed-static-site/platform.hcl)
