@@ -5,7 +5,7 @@ import unittest
 
 import hcl2
 
-from test_examples import EXAMPLES, normalize_blocks, read_fixture, read_platform, validator
+from test_examples import EXAMPLES, HCL_VALUE_OPTIONS, normalize_blocks, read_fixture, read_platform, validator
 
 
 def org_scopes(node, path=()):
@@ -176,7 +176,10 @@ class WorkforceAccess(unittest.TestCase):
              "duplicate access read_only"),
         ]:
             with self.subTest(duplicate=duplicate):
-                doc = hcl2.loads('organization "company" {\n' + blocks + '\n}')
+                doc = hcl2.loads(
+                    'organization "company" {\n' + blocks + '\n}',
+                    serialization_options=HCL_VALUE_OPTIONS,
+                )
                 with self.assertRaisesRegex(ValueError, duplicate):
                     normalize_blocks(doc, ["organization"], "organizations.hcl")
 

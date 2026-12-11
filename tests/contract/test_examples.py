@@ -38,9 +38,18 @@ def normalize_blocks(document, block_types, location):
     return document
 
 
+# The fixtures are validated as plain values, using the same shape as HCL2 v7.
+HCL_VALUE_OPTIONS = hcl2.SerializationOptions(
+    strip_string_quotes=True,
+    explicit_blocks=False,
+    with_comments=False,
+    preserve_heredocs=False,
+)
+
+
 def read_fixture(path, block_types):
     with path.open(encoding="utf-8") as source:
-        return normalize_blocks(hcl2.load(source), block_types, path)
+        return normalize_blocks(hcl2.load(source, serialization_options=HCL_VALUE_OPTIONS), block_types, path)
 
 
 def read_platform(folder):
