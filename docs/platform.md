@@ -1,26 +1,415 @@
 # Platform guide
 
-A platform owner decides which operations a repository may request and which settings belong to the platform. This example lets a docs team publish pages at an existing site and a forecast team train a model and release a service independently.
+A platform owner decides which operations and resources a repository may request and which settings belong to the platform. The examples grant a docs team a site publisher, a forecast team a training job and two service deployments, and a reports team a private bucket offering.
 
 ## Register accounts and load the platform
 
-Start with the platform entry file in your protected platform repository. Each registry name loads a sibling file under `registries/`. In the example, `tooling`, `development` and `production` name existing accounts. The registry uses fictional IDs. [Entry file](../examples/platform/platform.hcl) · [Account registry](../examples/platform/registries/accounts.hcl)
+Start with the platform entry file in your protected platform repository. Each registry name loads a sibling file under `registries/`. In the example, `tooling`, `development`, `staging` and `production` name existing accounts. The registry uses fictional IDs. [Entry file](../examples/platform/platform.hcl) · [Account registry](../examples/platform/registries/accounts.hcl)
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.3.0"
+contract_version = "0.13.0"
 tooling_account  = "tooling"
-registries       = ["accounts", "pipelines", "profiles", "sites", "onboarding"]
+registries       = ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "infrastructure", "projects"]
 ```
 <!-- end example -->
 
+## Group projects into applications
+
+An application groups repositories that share regional placement and environment accounts. In this [worked example](../examples/applications/platform.hcl), the datasets and models repositories belong to the same research application. The owner registers the accounts once and references their aliases in the application.
+
+<!-- example: applications/registries/applications.hcl -->
+```hcl
+application "research" {
+  display_name = "Research Lab"
+  description  = "Datasets and modeling tools."
+  homepage     = "https://research.example.org"
+  icon         = "assets/research.svg"
+  tags         = { team = "science" }
+
+  region       = "us-west-2"
+  environments = { dev = "development", prod = "production" }
+}
+
+application "analytics" {
+  region       = "us-west-2"
+  environments = { prod = "production" }
+}
+```
+<!-- end example -->
+
+Each project selects its authorized subset of application environments through `targets`. An empty list selects none. Adding an environment to an application never expands a project's target list. The application supplies placement only. A project still needs its own operation or resource grant, identity, quota and any required approval. A standalone project can keep its own `environments` map. Combining a direct mapping with an application or declaring targets without an application is invalid.
+
+<!-- example: applications/registries/projects.hcl -->
+```hcl
+project "datasets" {
+  repository  = "https://git.example.org/science/datasets"
+  application = "research"
+  targets     = ["prod"]
+
+  infrastructure_grants = {
+    "s3-bucket" = {
+      infrastructure       = ["private-bucket"]
+      environments         = ["prod"]
+      max_per_project      = 1
+      allowed_names        = ["inputs"]
+      approval_required_in = ["prod"]
+    }
+  }
+}
+
+project "models" {
+  repository  = "https://git.example.org/science/models"
+  application = "research"
+  targets     = ["dev"]
+}
+```
+<!-- end example -->
+
+In the repository, `project = "datasets"` selects the owner’s `project "datasets"` block. The owner’s `infrastructure "private-bucket"` block defines one offering. The repository requests it with `uses` in a `resource` block. [Repository declaration](../examples/applications/project.hcl) · [Infrastructure registry](../examples/applications/registries/infrastructure.hcl)
+
+Validate every application environment, including unused ones. Each alias must resolve to a registered account. Across applications and standalone projects, each physical account can serve only one environment label. A regional executor must compare its protected target with the resolved account and region. A conflict requires review before any write. Changes to the application never relocate installed resources. Preserve their recorded bindings and review any migration separately.
+
+### Place applications in an organization
+
+The organization root and each nested OU can list applications as well as explicit accounts. Resolve all the named applications' environment accounts and combine them with the direct list. Here both applications use production, so the Science OU contains two distinct accounts in total.
+
+<!-- example: applications/registries/organizations.hcl -->
+```hcl
+organization "company" {
+  display_name = "Example Company"
+  description  = "Shared engineering and research teams."
+  accounts     = ["tooling"]
+
+  ou "Workloads" {
+    ou "Science" {
+      applications = ["research", "analytics"]
+
+      access "read_only" {
+        groups = ["Science Auditors"]
+      }
+    }
+  }
+}
+```
+<!-- end example -->
+
+A physical account can have one immediate parent. Reject conflicting declarations even through different aliases. For an organization split by stage, omit the application shortcut and list each account under its intended OU. An installation can also omit the organization tree entirely. Verify parentage in AWS and preview affected workforce access and contact inheritance before activation. Declaring placement never authorizes an account move.
+
+### Describe catalog entries
+
+The organization, OUs, accounts, applications, platform projects, infrastructure offerings, sites, compute profiles and pipelines accept optional `display_name`, `description`, `homepage`, `icon` and `tags`. The homepage is an HTTPS link. Treat icon references as inert text. Catalog tags map names to strings. These fields affect presentation only. Keep block labels as stable identifiers, preserve provider tags and never derive permissions from catalog metadata. A managed group's existing `display_name` still identifies the actual directory group.
+
+## Grant workforce access to AWS accounts
+
+Put an `access` block on the organization, OU or account whose access you are defining. Its label is the standard permission set. List groups by exact directory display name and people by exact directory username. A grant can contain either list or both. The optional `organizations` registry describes placement. An account can have a direct grant without a declared organization tree. The candidate contract describes owner intent. AWS preview and apply are planned Core capabilities.
+
+<!-- example: platform/registries/organizations.hcl -->
+```hcl
+organization "company" {
+  primary_contact = "head-office"
+  contacts = {
+    billing    = "finance"
+    security   = "security-desk"
+    operations = "platform-ops"
+  }
+
+  access "read_only" {
+    groups = ["Cloud Auditors"]
+  }
+
+  ou "Workloads" {
+    primary_contact = "field-office"
+    contacts        = { operations = "platform-ops" }
+
+    ou "Research" {
+      accounts = ["development", "staging"]
+      contacts = { operations = "research-ops" }
+
+      access "administrator" {
+        groups = ["Research Operators"]
+      }
+    }
+  }
+}
+```
+<!-- end example -->
+
+Organization grants cover every verified, active, registered member account, including those outside the OUs shown. OU grants reach eligible accounts at or below that OU. Each `accounts` list records expected immediate placement. Core must verify actual membership and parentage in AWS before using it. A newly enrolled account or a move calls for a new owner preview. The first executor excludes the management account and rejects a direct grant to it.
+
+<!-- example: platform/registries/accounts.hcl -->
+```hcl
+# Fictional account IDs for this example.
+account "tooling" {
+  aws_account_id = "111111111111"
+  contacts       = "unmanaged"
+}
+
+account "development" {
+  aws_account_id = "222222222222"
+}
+
+account "staging" {
+  aws_account_id = "444444444444"
+  contacts       = "inherit"
+}
+
+account "production" {
+  aws_account_id     = "333333333333"
+  primary_contact    = "field-office"
+  unmanaged_contacts = ["operations"]
+
+  contacts = {
+    billing = {
+      name  = "Production Finance"
+      title = "Billing Operations"
+      email = "production-finance@example.org"
+      phone = "+1 202 555 0105"
+    }
+  }
+
+  access "read_only" {
+    users = ["reviewer@example.org"]
+  }
+}
+
+account "management" {
+  aws_account_id = "555555555555"
+  contacts       = "inherit"
+}
+```
+<!-- end example -->
+
+The two permission sets are `administrator` (AWS `AdministratorAccess`) and `read_only` (AWS `ReadOnlyAccess` with explicit denies for `secretsmanager:GetSecretValue` and `kms:Decrypt`). Direct and inherited grants add together. In this example, Research Operators can select administrator in development and staging. Cloud Auditors can select read-only on every eligible account. The individual production reviewer receives read-only there. A person with both permission sets chooses one at sign-in. [AWS account assignments](https://docs.aws.amazon.com/singlesignon/latest/userguide/assignusers.html)
+
+### Who maintains group membership
+
+A group named in an access block can stay with its current directory owner. For a team that wants to review its roster in Git, the optional `identities` registry declares a native IAM Identity Center group and its desired direct members. The local block label identifies the declaration. Access blocks use the group's `display_name`. Each member must already exist in the connected directory.
+
+<!-- example: platform/registries/identities.hcl -->
+```hcl
+# Fictional existing user in a group managed through the native Identity Center directory.
+managed_group "research" {
+  display_name = "Research Operators"
+  members      = ["analyst@example.org"]
+}
+```
+<!-- end example -->
+
+JAWS must preview creation or explicit adoption before managing the complete roster of a native group. An existing group with the same display name requires a verified ownership handoff. An explicit `members = []` proposes clearing that group's roster. Retiring the declaration preserves the group and its members for handoff. Referencing an externally managed group in a grant leaves its roster with its directory owner. The identity provider continues to handle sign-in, MFA and user lifecycle. [AWS group membership](https://docs.aws.amazon.com/singlesignon/latest/userguide/adduserstogroups.html) · [Synchronizing external directories](https://docs.aws.amazon.com/singlesignon/latest/userguide/provision-automatically.html)
+
+### What the owner preview must explain
+
+Adding another analyst to Research Operators changes one group membership. The existing group assignments give that person administrator in development and staging. The preview should name those accounts, the permission set and the source OU even when the assignment diff is empty. Show direct and inherited access separately by source, and keep every source when several grants produce one physical assignment. Removing a direct grant can leave a group grant in effect.
+
+Resolve names to stable IDs and compare declared membership, verified placement and actual assignments with the last reviewed customer-owned state. A group can also grant access to other accounts or applications. Identify those effects before changing a roster and hold a change whose impact the owner cannot verify. Recheck the evidence before apply. Preserve external assignments, management-account access, independent recovery and V1 permission-set durations during adoption. Existing AWS sessions can remain valid until expiry. Only an owner-authorized workflow may change rosters or assignments. [AWS session lifetime](https://docs.aws.amazon.com/singlesignon/latest/userguide/authconcept.html)
+
+## Manage AWS account contacts
+
+Add `"contacts"` to `registries` to load the protected platform’s `registries/contacts.hcl`. Keep named `primary_contact` and `alternate_contact` blocks together in that file. The primary record contains the full name, phone and mailing address. Each alternate record contains the name, title, email and phone. A primary contact is separate from the root sign-in email. Use the matching record kind whenever you refer to a label. A missing or wrong-kind label blocks the configuration. [Contact registry](../examples/platform/registries/contacts.hcl) · [Primary fields](https://docs.aws.amazon.com/accounts/latest/APIReference/API_ContactInformation.html) · [Alternate fields](https://docs.aws.amazon.com/accounts/latest/APIReference/API_PutAlternateContact.html)
+
+An organization or OU selects named defaults with `primary_contact = "head-office"` and `contacts = { billing = "finance" }`. A registered member inherits each role independently from the nearest declaring OU in its verified ancestry, then the organization. The member can omit `contacts` or set `contacts = "inherit"`. Its `contacts` map can override any alternate role while retaining inheritance for the remaining roles. Its separate `primary_contact` field overrides primary. Each override selects a complete named record or supplies a complete inline record. Removing an override reveals the applicable default. Empty selections with no applicable record leave that role unmanaged. [Organization and nested OU defaults](../examples/platform/registries/organizations.hcl)
+
+<!-- example: platform/registries/accounts.hcl -->
+```hcl
+# Fictional account IDs for this example.
+account "tooling" {
+  aws_account_id = "111111111111"
+  contacts       = "unmanaged"
+}
+
+account "development" {
+  aws_account_id = "222222222222"
+}
+
+account "staging" {
+  aws_account_id = "444444444444"
+  contacts       = "inherit"
+}
+
+account "production" {
+  aws_account_id     = "333333333333"
+  primary_contact    = "field-office"
+  unmanaged_contacts = ["operations"]
+
+  contacts = {
+    billing = {
+      name  = "Production Finance"
+      title = "Billing Operations"
+      email = "production-finance@example.org"
+      phone = "+1 202 555 0105"
+    }
+  }
+
+  access "read_only" {
+    users = ["reviewer@example.org"]
+  }
+}
+
+account "management" {
+  aws_account_id = "555555555555"
+  contacts       = "inherit"
+}
+```
+<!-- end example -->
+
+| Account and verified placement | Primary | Billing | Security | Operations |
+| --- | --- | --- | --- | --- |
+| Development at `Workloads/Research`, implicit inheritance | `field-office` from Workloads | `finance` from organization | `security-desk` from organization | `research-ops` from Research |
+| Staging at `Workloads/Research`, explicit inheritance | `field-office` from Workloads | `finance` from organization | `security-desk` from organization | `research-ops` from Research |
+| Production at the organization root | `field-office` selected on the account | Inline record on the account | `security-desk` from organization | Preserve live value |
+| Tooling with `contacts = "unmanaged"` | Preserve live value | Preserve live value | Preserve live value | Preserve live value |
+| Verified management account with `contacts = "inherit"` | `head-office` from organization | `finance` from organization | `security-desk` from organization | `platform-ops` from organization |
+
+The executor identifies the management account from AWS. It receives organization defaults only with `contacts = "inherit"`. Explicit account overrides can select individual management-account records. OUs supply defaults to verified members. An account without verified organization membership receives no inherited contacts. The executor must hold an affected account when organization or placement verification fails or a declared placement disagrees with AWS. A move confirmed in AWS may change defaults.
+
+Use `contacts = "unmanaged"` to preserve all four AWS contacts. Use `unmanaged_contacts` with any distinct roles from `primary`, `billing`, `security` and `operations` to preserve just those records. Reject an override of a role listed in `unmanaged_contacts`. Reject `contacts = "unmanaged"` when paired with `primary_contact` or any `unmanaged_contacts` list. If a previously owned role becomes unmanaged through an opt-out or the loss of its last applicable declaration, release ownership and preserve its live AWS value. Deleting an alternate contact requires a separate operation.
+
+A selected primary record replaces the whole record. An omitted optional field that has a live value is a proposed clear. The executor must qualify clear behavior with AWS readback before enabling clears. The protected preview must show the verified account ID, the source and exact field changes for each role, and distinct adoption and release actions. Review all affected accounts when a default or verified placement changes. Only an owner-authorized apply through a supporting executor can change live contacts. Complete any applicable V1 single-writer ownership handoff and preserve independent recovery access. Store real values and detailed previews in the protected owner workspace. [Contact conformance](../tests/contract/test_contacts.py) · [Project-side denial](../examples/rejected/account-contacts.hcl)
+
+## Identify each project's repository
+
+Use the repository's full HTTPS URL, including the Git host and every group or subgroup in its path. The examples enroll projects on GitHub.com, GitLab.com and a company Git host. The project team refers to its enrollment by the block label, such as `docs`. [Tested projects registry](../examples/platform/registries/projects.hcl)
+
+<!-- example: platform/registries/projects.hcl -->
+```hcl
+project "docs" {
+  repository  = "https://github.com/example-org/product-docs"
+  deployments = { publish = { pipeline = "public-site" } }
+  site        = "product-docs"
+}
+
+project "handbook" {
+  repository  = "https://gitlab.com/example-org/staff-handbook"
+  deployments = { publish = { pipeline = "staff-site" } }
+  site        = "staff-handbook"
+}
+
+project "forecast" {
+  repository    = "https://git.example.com/engineering/ml/forecast-service"
+  jobs          = { train = { pipeline = "model-training" } }
+  deployments = {
+    release        = { pipeline = "api-release", service = "forecast-api" }
+    release-status = { pipeline = "status-release", service = "forecast-status" }
+  }
+  environments  = { dev = "development", prod = "production" }
+  image_sources = ["forecast-images"]
+}
+
+project "reports" {
+  repository   = "https://git.example.org/teams/reports"
+  environments = { dev = "development", stage = "staging", prod = "production" }
+
+  infrastructure_grants = {
+    "s3-bucket" = {
+      infrastructure       = ["private-bucket"]
+      environments         = ["dev", "prod"]
+      max_per_project      = 2
+      allowed_names        = ["results", "archive"]
+      approval_required_in = ["prod"]
+    }
+  }
+}
+
+project "cost-reports" {
+  repository   = "https://git.example.org/teams/cost-reports"
+  name_prefix  = "finance"
+  environments = { dev = "development", prod = "production" }
+
+  infrastructure_grants = {
+    "s3-bucket" = {
+      infrastructure       = ["private-bucket"]
+      environments         = ["dev", "prod"]
+      max_per_project      = 2
+      allowed_names        = ["results"]
+      approval_required_in = ["prod"]
+    }
+  }
+}
+```
+<!-- end example -->
+
+Use the same URL spelling in the enrollment and the submission, including path case, any port and any `.git` suffix. Omit credentials, query strings, fragments and a trailing slash. The URL identifies the source repository. Your build process handles checkout. At deployment time, the executor must verify the submitting identity through its configured trust mechanism and match it to the enrolled repository before resolving its named operation grant.
+
+**Physical account isolation.** Resolve every enrollment environment through the account registry, including bindings with no current pipeline or resource grant. Every binding to a physical AWS account must have the same case-sensitive environment label. Projects may bind the same registered account at the same stage subject to their grants. Register each AWS account ID once. A second alias for the same ID cannot separate stages. Standalone bucket grants and site bindings retain their own approval and access requirements. [Cross-project rejection](../examples/rejected/stage-account-alias.hcl) · [Upgrade and recovery](../README.md#upgrade-from-060)
+
+## Choose a project-wide resource name prefix
+
+The `reports` enrollment above omits `name_prefix`. The `cost-reports` enrollment sets it to `"finance"` once for every environment. Use lowercase ASCII letters, digits and internal hyphens. The executor validates the complete physical name against each resource kind's naming rules. A later prefix change or removal applies only to future allocations.
+
+Both teams declare `resource "results"`. The following examples assume a new allocation in the registered production account `333333333333`. [Reports project](../examples/projects/reports.hcl) · [Cost reports project](../examples/projects/cost-reports.hcl) · [Accounts](../examples/platform/registries/accounts.hcl)
+
+| Project | S3 availability | Physical name in preview |
+| --- | --- | --- |
+| Prefix omitted | `results` available | `results` |
+| `name_prefix = "finance"` | `finance-results` available | `finance-results` |
+| `name_prefix = "finance"` | Confirmed collision on `finance-results`, fallback available | `finance-results-333333333333` |
+
+Only a confirmed collision allows the fallback. Take the 12-digit ID from the verified target workload account. Hold an inconclusive check. If the fallback is taken, invalid, or longer than 63 characters, request another permitted logical name. Apply uses the reviewed name. If that name becomes unavailable, require a fresh preview and any applicable approval. After an uncertain create, reconcile the original reservation and binding before retrying.
+
+The prefix also applies to new project roles and workers when the platform creates them. Shared tooling uses its own unbranded platform-scoped names. Owner-supplied role ARNs, AWS-assigned identifiers, application object-key paths and CLI names keep their existing meanings.
+
+## Grant a private bucket
+
+Define the offering under a label your projects can select. The built-in `s3-bucket` kind requires private visibility and retention on removal. Omit `versioning` to enable it by default, or explicitly set it to `true`. The schema rejects `false`. The platform controls encryption, physical naming and access. [Infrastructure](../examples/platform/registries/infrastructure.hcl)
+
+<!-- example: platform/registries/infrastructure.hcl -->
+```hcl
+infrastructure "private-bucket" {
+  kind       = "s3-bucket"
+  visibility = "private"
+  on_removal = "retain"
+}
+```
+<!-- end example -->
+
+In the projects example above, `reports` omits both operation maps. Its `infrastructure_grants["s3-bucket"]` grants creation through the listed offerings in the listed environments. Each list must be nonempty and distinct. Resolve every offering to this kind and every environment through this enrollment to a registered account. A site binding, named operation grant or permission to write objects grants no bucket creation rights.
+
+| Grant field | Effect for the reports team |
+| --- | --- |
+| `max_per_project = 2` | All granted environments and offering labels for the kind share two slots. Zero pauses creation. Each managed bucket counts once from reservation through retention. Re-enrolling the project preserves its usage. Other projects and unmanaged buckets are outside its quota. |
+| `allowed_names = ["results", "archive"]` | Only these exact, case-sensitive logical labels qualify. A listed name reserves no slot. Omit this field to let the project choose any contract-valid label. |
+| `approval_required_in = ["prod"]` | A prod change requires separate platform approval. The grant supplies standing approval in dev. Every listed environment must appear in the grant. Omit this field when the grant suffices for every granted environment, including prod. |
+
+### What the trusted provisioner must check
+
+1. **Validate and preview.** Authenticate the requester against the project's enrolled repository. Load protected platform policy, validate both declarations, and resolve the offering, kind, logical name, environment and target account. Reject unsupported versions, fields, restrictions or settings before any write. Show the effective settings, physical destination if known, intended access, policy revision and current quota usage. A denial identifies the grant and failing field. A preview reserves no capacity.
+2. **Recheck at apply.** Verify the caller, enrollment, target, current grant, name, settings and quota against the reviewed plan. In an approval-required environment, verify approval from the owner or designated approver through the protected platform path. It must cover this project, environment, account, settings, intended access, plan identity and governing policy revision. Hold an unapproved change before reservation or AWS changes. A changed plan or policy requires a fresh preview and any required approval. A project identity may submit an apply. Only a platform role may approve it.
+3. **Reserve before creating.** Atomically claim a slot for the project and built-in kind and record the stable request, binding, target account and intended physical name in the protected provisioning table. Count in-flight, ready and retained resources. With one slot left, two previews through different offerings or environments can qualify, but only the first reservation may create. Approval consumes no capacity. A retry uses the same binding and slot.
+4. **Provision and verify readiness.** Only the trusted provisioner assumes the scoped provisioning role and runs the platform-pinned OpenTofu, provider and module. Verify the target, private access, encryption, versioning, retained version history and scoped data access before returning the binding with the logical name, physical location, allowed prefix and separate data identity. If creation or access setup is incomplete, keep the slot. Before resuming an uncertain create, establish ownership from trustworthy evidence. A matching bucket name alone leaves the request pending reconciliation.
+5. **Retain and recover.** Removing or renaming a declaration preserves the bucket, its object versions, recovery access and its slot. A tighter grant must flag existing violations, allow inspection and owner-authorized remediation, and deny new violations. Ordinary access still follows its data grants. Release capacity only after verified absence or an explicit owner-authorized transfer. Keep customer bindings, approvals and recovery receipts in the private customer workspace. The customer owns the encrypted, versioned and locked OpenTofu state backend, the provisioning table with point-in-time recovery, and independent recovery access.
+
+The project guide follows an allowed request and shows why four declarations are rejected. [Project bucket example](project.md#request-a-private-bucket)
+
 ## Give a repository its site
 
-1. Define the site URL and list the exact files the publisher owns. Here, `product-docs` owns `index.html` and `assets/site.css`. The staff handbook has its own site and audience. [Site registry](../examples/platform/registries/sites.hcl)
+1. Define the site URL. Add ownership limits if needed. Here, `product-docs` owns the exact keys `index.html` and `assets/site.css`. The staff handbook has its own site and audience. [Site registry](../examples/platform/registries/sites.hcl)
 2. Offer the `public-site` pipeline with the built-in `site-publish` workload. Its only delegated input is `directory`. [Pipeline registry](../examples/platform/registries/pipelines.hcl)
-3. Grant `example-org/product-docs` that pipeline in `onboarding "docs"` and bind it to `site = "product-docs"`. A second onboarding grants the handbook repository its private pipeline. [Onboarding registry](../examples/platform/registries/onboarding.hcl)
+3. Bind `deployments.publish.pipeline = "public-site"` and `site = "product-docs"` in the docs enrollment. The handbook enrollment binds its own `publish` operation to its private pipeline and site. [Projects registry](../examples/platform/registries/projects.hcl)
 
-The docs team can now select its build directory. A file outside the ownership list stays protected. A project that tries to change the bound site is rejected. [Project guide](project.md#publish-the-docs-site)
+The docs team can now select its build directory. A file outside the ownership rules stays protected. A project that tries to change the bound site is rejected. [Project guide](project.md#publish-the-docs-site)
+
+### Whole directories and generated asset names
+
+Omit both ownership fields for a site with a dedicated destination directory or origin prefix. The publisher treats that as `owned_paths = ["**"]` within the bound destination. The build supplies the files. Set `owned_paths` to narrow the publisher's scope. The list accepts both literal paths and wildcards, as in `["index.html", "assets/**"]`. Paths are canonical and relative to the bound destination. A single `*` matches within one segment, so `assets/*.css` matches `assets/main.css`. A whole `**` segment matches across directories, so `assets/**` also matches `assets/css/main.css`. Legacy `owned_files` entries keep their existing behavior, including when they overlap with `owned_paths`. An explicit `owned_files = []` on its own grants no keys.
+
+<!-- example: site-ownership/sites.hcl -->
+```hcl
+site "docs-with-own-origin" {
+  url = "https://docs.example.com/"
+}
+```
+<!-- end example -->
+
+With the default or an explicit `owned_paths` rule, the publisher can create a matching key from the build. Updating or removing an existing key requires its recorded digest from a verified publication. A destination-only key with no ownership record stays in place. A new build that collides with an unrecorded object, or a recorded object whose bytes have changed, must report a conflict. A publisher must reject an empty artifact in either case. Core keeps the record in protected storage and updates it after a verified publish. Seed an existing site from its verified release once. [Site ownership example](../examples/site-ownership/sites.hcl)
+
+## Bind named jobs and deployments
+
+Use an exact operation label as the map key. Within one enrollment each label belongs to a single job or deployment. Other projects may reuse the same label. Each entry selects one pipeline of the matching workload kind. Omitting a map grants no operation of that kind. A container deployment also supplies `service`, the key for the owner's installed target. Site deployments continue to resolve the enrollment's `site`.
+
+In the forecast example, `jobs.train` selects the training pipeline. The `release` deployment selects the protected API and its dev-to-prod route. The `release-status` deployment selects a separate status service and its production-only route. Review the resolved pipeline, service and stages whenever an owner edits a grant. Project inputs cannot redirect either deployment to its sibling's service or route. [Mixed enrollment](../examples/platform/registries/projects.hcl) · [Project inputs](../examples/projects/forecast.hcl)
+
+Across all enrollments, a service key bound in an overlapping physical account must resolve to the same pipeline and ordered stage/account route. Two independent services in one account may have different routes. The declaration checks the keys and registered accounts. Verifying that two different keys do not alias the same installed physical target requires service installation and worker checks. Those checks and release execution are pending.
 
 ## Offer training and service releases
 
@@ -38,6 +427,29 @@ profile "gpu-small" {
 
 The `model-training` pipeline includes `gpu-small` in `allowed_profiles` and exposes `profile` in `project_inputs`. It also fixes the readable dataset and writable model location. The project chooses from those grants. [Training pipeline](../examples/platform/registries/pipelines.hcl)
 
-For the same repository, `api-release` deploys to dev, runs the project's acceptance test, observes health for 15 minutes and requires approval before deploying to prod. The `forecast` onboarding maps the stage names to accounts and registers the image source. The project can submit a release independently of its training runs. [Release stages](../examples/platform/registries/pipelines.hcl) · [Environment bindings](../examples/platform/registries/onboarding.hcl)
+For the same repository, `api-release` specifies dev, the project's acceptance test, 15 minutes of observed health and approval before production. The `forecast` enrollment binds the two stage labels to different accounts and registers the image source. [Release stages](../examples/platform/registries/pipelines.hcl) · [Environment bindings](../examples/platform/registries/projects.hcl)
+
+Set the complete service route in the ordered `stages` list. A dev experiment or production-only service has one target. Multi-stage routes run forward and end in prod. A three-account service uses dev, stage and prod, with each test, bake or approval attached to its target. The project may supply the delegated acceptance test. Admission and execution must separately verify the service target grant, bind the full route and its policy revision to one submitted digest and check prerequisites before changing each account. Schema conformance demonstrates the policy declaration. It grants no execution authority.
 
 Look up each registry field, conditional pipeline requirement and gate form in the [platform field reference](reference/platform.md).
+
+
+## Grant managed public hosting
+
+Bind one enrolled project to a public site with an HTTPS root URL and a `hosting` object.
+Select the project's logical resource label, environment and approved public Route 53 zone.
+Optionally select a relative HTML error page. The runtime secures the custom hostname with a
+certificate in ACM in `us-east-1`.
+
+Register a private S3 offering and name it in the default `origin = { uses = "site-bucket" }`
+of the static-site offering. In the S3 kind grant, authorize the offering under
+`dependencies = { "public-static-site" = ["site-bucket"] }`. Add it to the S3
+`infrastructure` list only when the project may request a bucket directly.
+A composed hosting request checks the dependency grant and the bucket declaration's
+direct grant. Both grants must cover the same enrolled environment. The dedicated origin shares the existing S3 ceiling with other bucket offerings.
+Hosting has its own ceiling. Approval required by either grant governs the pair.
+Removing the request retains the site, origin, object versions and both slots.
+
+Keep previously published sites on their existing bindings until an owner reviews and adopts the
+exact live site. Private sites continue to use their separate audience and mount settings.
+[Default origin](../examples/managed-static-site/platform.hcl) · [Caller-selected origin](../examples/managed-static-site/composed-platform.hcl)

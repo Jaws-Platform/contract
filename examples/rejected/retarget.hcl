@@ -1,8 +1,7 @@
-contract_version = "0.3.0"
+contract_version = "0.13.0"
 project          = "docs"
 
 deployment "publish" {
-  uses = "public-site"
   inputs = {
     directory = "site"
     site      = "staff-handbook"

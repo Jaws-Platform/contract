@@ -93,7 +93,7 @@ def reference(kind):
             if rows:
                 lines.extend(["| Field | Required | Value | Description |", "| --- | --- | --- | --- |", *rows, ""])
             else:
-                lines.extend([shape(variant), ""])
+                lines.extend([variant.get("description") or shape(variant), ""])
         if "allOf" in node:
             lines.extend([*workload_table(node), ""])
     return "\n".join(lines)

@@ -1,8 +1,7 @@
-contract_version = "0.3.0"
+contract_version = "0.13.0"
 project          = "forecast"
 
 job "train" {
-  uses = "model-training"
   inputs = {
     profile    = "gpu-small"
     entrypoint = "scripts/train.py"
@@ -12,6 +11,7 @@ job "train" {
 }
 
 deployment "release" {
-  uses   = "api-release"
   inputs = { acceptance_test = "tests/smoke.sh" }
 }
+
+deployment "release-status" {}

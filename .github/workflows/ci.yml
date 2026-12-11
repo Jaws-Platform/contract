@@ -32,7 +32,7 @@ jobs:
           # Every commit in the range is linted, so a rebase merge lands only
           # one-line Conventional Commits on main.
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -50,7 +50,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -65,6 +65,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The upgrade tests read schemas and examples from the previous release tag.
+          fetch-depth: 0
       - name: Validate the contract schemas and HCL examples
         run: |
           python3 -m venv .venv
@@ -72,3 +75,11 @@ jobs:
           .venv/bin/python -m unittest discover -s tests/contract -v
       - name: Check generated Markdown against schemas and examples
         run: python3 scripts/generate-docs.py --check
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Validate the Go package and its embedded assets
+        run: |
+          go vet ./...
+          go test ./...

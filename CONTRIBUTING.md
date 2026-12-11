@@ -4,7 +4,7 @@ The platform and project interfaces ship together. Update the relevant schema, e
 
 ## Local development setup
 
-For local development, install Python 3.11 or newer, Node.js 24, [pre-commit](https://pre-commit.com) and the GitHub CLI (`gh`).
+For local development, install Go 1.25 or newer, Python 3.11 or newer, Node.js 24, [pre-commit](https://pre-commit.com) and the GitHub CLI (`gh`).
 
 ```sh
 git clone https://github.com/Jaws-Platform/contract.git
@@ -19,9 +19,12 @@ Run the CI checks locally before opening a pull request:
 
 ```sh
 npm test
+go vet ./...
+go test ./...
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m unittest discover -s tests/contract -v
+python3 scripts/generate-docs.py --check
 ```
 
 ## Contract documentation
@@ -64,18 +67,22 @@ Every commit names exactly one of this repository's scopes. They are `SCOPES` in
 - After the initial scaffold commit, **every change reaches `main` through a pull request**. Direct pushes are blocked.
 - Merges are **squash or rebase only**. No merge commits; history is linear.
 - The **title must be a valid commit header**, scope included, because a squash merge uses it as the commit message.
-- Fill in every section of the [template](.github/pull_request_template.md): Summary, Why, Changes, Verification. Write "n/a" rather than deleting one.
+- Complete the top-level sections in order, including **Public interface** between **Changes** and **Verification**. [Pull request template](.github/pull_request_template.md)
 
-CI runs these jobs on every pull request, and all of them are required on `main`:
+In **Before** and **After**, compare one concrete use case on the base branch and the proposed branch. Show the smallest relevant HCL or Go example and its observable result for each affected platform author, project author or Go consumer. For a new capability, describe what the earlier version allowed. For a removal, show the outcome for the old input and any replacement. A change to a default, grant or validation rule needs a comparison even when the consumer writes identical code.
+
+In **Consumer impact**, explain the benefit, any regressions or trade-offs, and whether existing consumers need a migration or version-field update. Link the relevant conformance examples or tests. When the public interface is unchanged, replace the three subsections with the exact sentence `No public interface change.` followed by a brief reason that a reviewer can verify against the diff.
+
+GitHub requires these checks on `main`.
 
 | Job | Checks |
 | --- | --- |
 | `commitlint` | Every commit in the range `base..head`, so rebase-merged commits are all checked |
-| `pr-title` | The title, through the same commitlint config as a commit |
+| `pr-title` | Lints the title as a commit header and checks that author-written PR bodies contain a completed Public interface section. Dependabot and Release Please PRs use their generated bodies. |
 | `commitlint-rules` | Unit tests for the local rules, the scopes table, the fixture messages, and the check that every action is pinned to a commit SHA |
-| `contract-examples` | Validate the schemas, public examples and rejection fixture |
+| `contract-examples` | Validate the schemas, public examples, rejection fixture and generated Markdown. Vet and test the Go packages that embed the schemas and examples. |
 
-`pr-title` runs in its own workflow, `pr-title.yml`, the only one that runs when a pull request is edited, so an edit re-runs it alone. `ci.yml` runs the other checks, and never on `edited`.
+Editing a PR title or body reruns `pr-title` in `pr-title.yml`. Reviewers verify the comparison and the compatibility claim against the diff and linked evidence.
 
 ## Issues
 

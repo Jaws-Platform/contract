@@ -1,0 +1,51 @@
+package contract_test
+
+import (
+	"io/fs"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/Jaws-Platform/contract"
+	"github.com/Jaws-Platform/contract/examples"
+)
+
+func TestSchemas(t *testing.T) {
+	if err := fstest.TestFS(contract.Schemas(), "platform.schema.json", "project.schema.json"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSchemaVersions(t *testing.T) {
+	for _, version := range []string{"0.11.0", "0.12.0", "0.13.0"} {
+		fsys, err := contract.SchemasFor(version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, kind := range []string{"platform", "project"} {
+			raw, err := fs.ReadFile(fsys, kind+".schema.json")
+			if err != nil || !strings.Contains(string(raw), `"const": "`+version+`"`) {
+				t.Fatalf("%s %s: unexpected schema, %v", version, kind, err)
+			}
+		}
+	}
+	if _, err := contract.SchemasFor("0.10.0"); err == nil {
+		t.Fatal("unsupported version resolved")
+	}
+}
+
+func TestExamples(t *testing.T) {
+	if err := fstest.TestFS(examples.Files(), "applications/platform.hcl", "applications/project.hcl",
+		"managed-static-site/platform.hcl", "managed-static-site/project.hcl",
+		"applications/registries/applications.hcl", "applications/registries/projects.hcl",
+		"applications/registries/infrastructure.hcl", "applications/registries/organizations.hcl",
+		"platform/platform.hcl", "platform/registries/projects.hcl",
+		"platform/registries/contacts.hcl", "rejected/account-contacts.hcl",
+		"platform/registries/organizations.hcl", "platform/registries/identities.hcl", "rejected/account-access.hcl",
+		"platform/registries/infrastructure.hcl", "projects/docs.hcl", "projects/reports.hcl", "projects/cost-reports.hcl",
+		"rejected/retarget.hcl", "rejected/bucket-absent-grant.hcl", "rejected/bucket-environment.hcl",
+		"rejected/bucket-name.hcl", "rejected/bucket-versioning.hcl", "rejected/stage-account-alias.hcl",
+		"rejected/service-pipeline.hcl", "rejected/service-retarget.hcl"); err != nil {
+		t.Fatal(err)
+	}
+}

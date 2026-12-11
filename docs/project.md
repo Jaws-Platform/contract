@@ -1,6 +1,39 @@
 # Project guide
 
-Keep your project declaration alongside the code it describes. Use the project ID from your repository's platform onboarding. The `uses` field selects a pipeline the platform has granted to that repository. The operation label, such as `publish`, is the name your team gives that operation.
+Keep your project declaration alongside the code it describes. Set `project` to the label the platform owner assigned in its `project` block, such as `docs`. The platform owner maintains the repository URL in that enrollment. In a deployment or job, use the exact kind and label granted by the platform. Supply only the pipeline's delegated inputs. An operation with no delegated inputs may have an empty body. In a resource block, your team chooses a logical resource name and `uses` selects a granted offering. [Platform projects](platform.md#identify-each-projects-repository)
+
+Account contacts belong to the platform owner. Project HCL cannot set contact records, select defaults or opt an account out of contact management. [Rejected project declaration](../examples/rejected/account-contacts.hcl)
+
+For a platform upgrading from 0.12.0, update your version to 0.13.0 together with the owner. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0120)
+
+## Request a private bucket
+
+The reports team needs storage before it has a deployment or job. Its entire declaration names one resource, the offering and the target environment. The logical name `results` identifies this request across retries. [Tested storage-only project](../examples/projects/reports.hcl) · [Platform grant](platform.md#grant-a-private-bucket)
+
+<!-- example: projects/reports.hcl -->
+```hcl
+contract_version = "0.13.0"
+project          = "reports"
+
+resource "results" {
+  uses        = "private-bucket"
+  environment = "prod"
+}
+```
+<!-- end example -->
+
+The `reports` enrollment requests `results` as its first physical name. The `cost-reports` team writes the same resource block and its platform sets `name_prefix = "finance"`, so its preview requests `finance-results` first. Both grants allow the same declaration in dev or prod. Project authors select the logical label, offering and granted environment. Only the platform can set the naming prefix. The executor selects any collision suffix and shows the exact proposed name for review. [Cost reports declaration](../examples/projects/cost-reports.hcl) · [Platform naming examples](platform.md#choose-a-project-wide-resource-name-prefix)
+
+Preview shows the resolved target, private visibility, enabled versioning, intended access and current usage. The reports grant allows `results` in prod and requires platform approval for that environment. Preview and approval reserve no capacity. Another qualifying request can take the last slot before this apply. After readiness, use the returned data identity and allowed prefix. The binding includes the physical bucket location.
+
+| Rejected declaration | Reason |
+| --- | --- |
+| The forecast project requests the offering. | Its named jobs, deployments and enrolled environments give it no bucket grant. [Absent grant](../examples/rejected/bucket-absent-grant.hcl) |
+| The reports project selects an environment outside the grant. | The owner must grant the environment for this kind even when the project maps it to an account. [Ungranted environment](../examples/rejected/bucket-environment.hcl) |
+| The reports project names the resource `Results`. | The allowed label `results` is case-sensitive. Spare capacity cannot authorize another name. [Ungranted name](../examples/rejected/bucket-name.hcl) |
+| The project sets `versioning` on the resource. | The only resource fields are `uses` and `environment`. Even `versioning = true` is a schema error. [Versioning override](../examples/rejected/bucket-versioning.hcl) |
+
+Removing the declaration leaves the bucket, its stored versions and its quota slot with the project. Renaming the block does not transfer ownership. Existing data access follows its own grants. An owner must explicitly authorize a transfer, adoption or destruction. [Retention and recovery](platform.md#what-the-trusted-provisioner-must-check)
 
 ## Publish the docs site
 
@@ -8,11 +41,10 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.3.0"
+contract_version = "0.13.0"
 project          = "docs"
 
 deployment "publish" {
-  uses   = "public-site"
   inputs = { directory = "site" }
 }
 ```
@@ -22,15 +54,14 @@ The handbook team uses the same `deployment "publish"` label with the `staff-sit
 
 ## Train a model and release a service
 
-The forecast team declares two operations. Submitting `train` requests a bounded job using an approved compute profile, dataset and output. Submitting `release` requests an update to the enrolled service using the platform’s promotion route. A completed training run leaves the running service in place until the team submits a release. [Tested forecast project](../examples/projects/forecast.hcl)
+The forecast team declares a training job and two deployments. Submitting `train` requests a bounded job using an approved compute profile, dataset and output. Submitting `release` requests an update to the enrolled service using the platform’s promotion route. The independent status service has its own `release-status` grant with no project inputs. A completed training job supplies no deployment authority. [Tested forecast project](../examples/projects/forecast.hcl) · [Rejected pipeline override](../examples/rejected/service-pipeline.hcl) · [Rejected target override](../examples/rejected/service-retarget.hcl)
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.3.0"
+contract_version = "0.13.0"
 project          = "forecast"
 
 job "train" {
-  uses = "model-training"
   inputs = {
     profile    = "gpu-small"
     entrypoint = "scripts/train.py"
@@ -40,10 +71,60 @@ job "train" {
 }
 
 deployment "release" {
-  uses   = "api-release"
   inputs = { acceptance_test = "tests/smoke.sh" }
 }
+
+deployment "release-status" {}
 ```
 <!-- end example -->
 
-When a declaration is rejected, check the repository’s onboarding, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Onboarding](../examples/platform/registries/onboarding.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
+When a declaration is rejected, check the repository’s project registration, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Projects](../examples/platform/registries/projects.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
+
+When upgrading from 0.5.0 or 0.6.0 to 0.7.0, compare each old job or deployment `uses` value with the owner's new grant before removing that field. Preserve resource `uses` and coordinate any resource environment rename with the owner. The owner sets the entire release route and its gates on the pipeline. A project cannot request selected stages in `inputs`. The candidate 0.8.0 adds workforce grants to the platform interface. A 0.7.0 project updates its version field when its platform adopts a compatible consumer. [Upgrade guide](../README.md#upgrade-from-070)
+
+
+## Request managed public hosting
+
+Add a resource that selects the granted site offering and environment. The owner sets the logical
+site binding and hostname. Core admits one hosting slot and one S3 slot for the dedicated private,
+versioned origin. Provisioning can finish before the first build. After Core verifies readiness,
+publish your built directory through the existing deployment.
+
+```hcl
+resource "web" {
+  uses        = "public-static-site"
+  environment = "prod"
+}
+
+deployment "publish" {
+  inputs = { directory = "site" }
+}
+```
+
+The same declaration represents an existing site after the owner adopts it. An existing publisher
+can continue to use its approved destination while the owner prepares the handoff.
+[Complete project declaration](../examples/managed-static-site/project.hcl) · [Owner example](../examples/managed-static-site/platform.hcl)
+
+
+### Compose the origin explicitly
+
+The one-resource form uses the default origin chosen by the owner. To select a separately
+granted bucket in the same project and environment, use an unquoted traversal.
+
+```hcl
+resource "content" {
+  uses        = "site-bucket"
+  environment = "prod"
+}
+
+resource "web" {
+  uses        = "public-static-site"
+  environment = "prod"
+  origin      = resource.content.origin
+}
+```
+
+The bucket uses one S3 slot and the site uses one hosting slot. A ready compatible bucket
+keeps its original S3 slot when attached. The owner reviews the exact portion of the
+bucket eligible for public serving.
+[Composed declaration](../examples/managed-static-site/composed-project.hcl)

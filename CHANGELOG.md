@@ -1,5 +1,95 @@
 # Changelog
 
+## [0.13.0](https://github.com/Jaws-Platform/contract/compare/v0.12.0...v0.13.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** define explicit static site origin references ([#29](https://github.com/Jaws-Platform/contract/issues/29))
+
+### Features
+
+* **schema:** define explicit static site origin references ([#29](https://github.com/Jaws-Platform/contract/issues/29)) ([f9688e6](https://github.com/Jaws-Platform/contract/commit/f9688e62408c7262f8d83ed3e3671eaade99b847))
+
+## [0.12.0](https://github.com/Jaws-Platform/contract/compare/v0.11.0...v0.12.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** define managed public static site requests ([#27](https://github.com/Jaws-Platform/contract/issues/27))
+
+### Features
+
+* **schema:** define managed public static site requests ([#27](https://github.com/Jaws-Platform/contract/issues/27)) ([6ae119d](https://github.com/Jaws-Platform/contract/commit/6ae119d52c2b5263ff87ea712cebb4c5c3765a9e))
+
+## [0.11.0](https://github.com/Jaws-Platform/contract/compare/v0.10.0...v0.11.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** group projects by application and derive organizational placement
+
+### Features
+
+* **schema:** group projects by application and derive organizational placement ([9df16f2](https://github.com/Jaws-Platform/contract/commit/9df16f2987a2f7a77fba8c3e88ade06e21dfd5bc))
+
+## [0.10.0](https://github.com/Jaws-Platform/contract/compare/v0.9.0...v0.10.0) (2026-12-05)
+
+
+### Features
+
+* **schema:** default site ownership to the bound publish directory ([db03ba9](https://github.com/Jaws-Platform/contract/commit/db03ba9712a7b2e1fa8d67a5b13d6a63b8b2f4ae))
+
+## [0.9.0](https://github.com/Jaws-Platform/contract/compare/v0.8.0...v0.9.0) (2026-12-05)
+
+
+### Features
+
+* **schema:** declare owner-managed aws account contacts ([#21](https://github.com/Jaws-Platform/contract/issues/21)) ([91faaa2](https://github.com/Jaws-Platform/contract/commit/91faaa24908c1b2bc9919fbd88d38dd71a17bb1f))
+
+## [0.8.0](https://github.com/Jaws-Platform/contract/compare/v0.7.0...v0.8.0) (2026-12-04)
+
+
+### Features
+
+* **schema:** declare workforce account access ([428e22f](https://github.com/Jaws-Platform/contract/commit/428e22f73cc4a1e33f65abf5875cec7ef14b3089))
+
+## [0.7.0](https://github.com/Jaws-Platform/contract/compare/v0.6.0...v0.7.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** bind named operations to pipelines and isolate service stages ([#17](https://github.com/Jaws-Platform/contract/issues/17))
+
+### Features
+
+* **schema:** bind named operations to pipelines and isolate service stages ([#17](https://github.com/Jaws-Platform/contract/issues/17)) ([bd2421f](https://github.com/Jaws-Platform/contract/commit/bd2421f63bb25ad25e93da5a061901641c6c1a42))
+
+## [0.6.0](https://github.com/Jaws-Platform/contract/compare/v0.5.0...v0.6.0) (2026-12-04)
+
+
+### Features
+
+* **schema:** allow a project resource name prefix on onboarding ([#15](https://github.com/Jaws-Platform/contract/issues/15)) ([af04bdd](https://github.com/Jaws-Platform/contract/commit/af04bdda3e1b8bbb26cf5e4ec8dd42d9dd7ba575))
+
+## [0.5.0](https://github.com/Jaws-Platform/contract/compare/v0.4.0...v0.5.0) (2026-12-04)
+
+
+### Features
+
+* **schema:** govern private bucket requests by project and kind ([#12](https://github.com/Jaws-Platform/contract/issues/12)) ([0e0faff](https://github.com/Jaws-Platform/contract/commit/0e0faff64d2f2304f419c87495f76e8ca0374be5))
+
+## [0.4.0](https://github.com/Jaws-Platform/contract/compare/v0.3.0...v0.4.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** publish the contract as a go module with full repository urls ([#9](https://github.com/Jaws-Platform/contract/issues/9))
+
+### Features
+
+* **schema:** publish the contract as a go module with full repository urls ([#9](https://github.com/Jaws-Platform/contract/issues/9)) ([736c6f0](https://github.com/Jaws-Platform/contract/commit/736c6f093bf4d7c2247cbe7d214c6bf778d5fcb5))
+
 ## 0.3.0 (2026-12-03)
 
 

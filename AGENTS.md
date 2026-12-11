@@ -10,7 +10,8 @@ This file restates the repository conventions for coding agents. The human-facin
   - Scope: exactly one of this repository's scopes, listed in `SCOPES` in `commitlint.config.mjs` and in the Scopes table in CONTRIBUTING.md. Never invent one; if none fits, ask. A change spanning two scopes is two pull requests, or it takes the scope it is mostly about.
   - Breaking changes use `!`: `feat(schema)!: require a site binding`.
 - **Pull request titles are valid commit headers**, scope included. The title becomes the squash-merge commit message.
-- **Pull request bodies use the template's sections, in order, every one filled in** (Summary, Why, Changes, Verification, Checklist). Write "n/a" rather than deleting one.
+- **Fill in every top-level PR section in order** (Summary, Why, Changes, Public interface, Verification, Checklist). Use the same template with `gh pr create` as on GitHub.
+- **Make public interface changes reviewable in the PR body.** Under **Before** and **After**, show the same use case against the base branch and the proposal for each affected platform author, project author or Go consumer. Describe observable behavior, including defaults, accepted inputs and denials. Under **Consumer impact**, explain benefits, regressions or trade-offs, compatibility and any migration. Link the conformance evidence. For an internal-only change, replace those three subsections with the exact sentence `No public interface change.` followed by a brief reason the reviewer can verify.
 
   ```sh
   gh pr create --title "type(scope): subject" --body-file <file>
@@ -24,5 +25,8 @@ This file restates the repository conventions for coding agents. The human-facin
 
   ```sh
   npm test
+  go vet ./...
+  go test ./...
   .venv/bin/python -m unittest discover -s tests/contract -v
+  python3 scripts/generate-docs.py --check
   ```
