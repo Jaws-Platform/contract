@@ -1,0 +1,22 @@
+{
+  "tooling": {
+    "environment": "tooling",
+    "kind": "tooling",
+    "eligible_for_application_placement": false
+  },
+  "shared-development": {
+    "environment": "dev",
+    "kind": "workload",
+    "eligible_for_application_placement": true
+  },
+  "catalog-production": {
+    "environment": "prod",
+    "kind": "workload",
+    "eligible_for_application_placement": true
+  },
+  "search-production": {
+    "environment": "prod",
+    "kind": "workload",
+    "eligible_for_application_placement": true
+  }
+}

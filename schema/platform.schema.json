@@ -1,15 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.15.0",
+  "title": "JAWS platform · normalized HCL 0.16.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.15.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.16.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
       "uniqueItems": true,
-      "items": {"enum": ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "applications", "projects", "infrastructure"]},
+      "items": {"enum": ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "applications", "environments", "infrastructure"]},
       "description": "Each name loads the matching registries/<name>.hcl file from the platform checkout."
     },
     "account": {
@@ -25,7 +25,7 @@
           "icon": {"$ref": "#/$defs/icon"},
           "tags": {"$ref": "#/$defs/tags"},
           "aws_account_id": {"description": "Twelve-digit identifier of an existing AWS account.", "type": "string", "pattern": "^[0-9]{12}$", "maxLength": 12},
-          "environment": {"description": "Environment label this account serves. Every application or project environment binding that names this account must use this label. Omit it for accounts that serve no environment, such as tooling or management; such accounts cannot be bound to an environment.", "$ref": "#/$defs/name"},
+          "environment": {"description": "Exactly one environment reference for every account, including administrative and inactive accounts.", "$ref": "#/$defs/name"},
           "access": {"description": "Additional workforce grants on this registered member account alone.", "$ref": "#/$defs/access"},
           "primary_contact": {"description": "Complete primary override, by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/primary_contact"}]},
           "contacts": {
@@ -34,7 +34,7 @@
           },
           "unmanaged_contacts": {"description": "Roles whose live AWS record should be preserved and whose JAWS ownership should be released if held.", "type": "array", "items": {"enum": ["primary", "billing", "security", "operations"]}, "uniqueItems": true}
         },
-        "required": ["aws_account_id"],
+        "required": ["aws_account_id", "environment"],
         "allOf": [
           {
             "if": {"required": ["contacts"], "properties": {"contacts": {"const": "unmanaged"}}},
@@ -60,7 +60,8 @@
       }
     },
     "application": {
-      "description": "Shared workload placement for related repositories.",
+      "description": "Applications and their enrolled projects.",
+      "minProperties": 1,
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {"$ref": "#/$defs/application"}
@@ -107,10 +108,11 @@
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {"$ref": "#/$defs/infrastructure"}
     },
-    "project": {
+    "environment": {
       "type": "object",
+      "minProperties": 1,
       "propertyNames": {"$ref": "#/$defs/name"},
-      "additionalProperties": {"$ref": "#/$defs/project"}
+      "additionalProperties": {"$ref": "#/$defs/environment"}
     },
     "site": {
       "type": "object",
@@ -118,8 +120,17 @@
       "additionalProperties": {"$ref": "#/$defs/site"}
     }
   },
-  "required": ["contract_version", "project"],
+  "required": ["contract_version", "application", "environment"],
   "$defs": {
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"$ref": "#/$defs/display_name"},
+        "description": {"$ref": "#/$defs/description"},
+        "kind": {"description": "Only workload environments can host applications.", "enum": ["workload", "tooling", "management"], "default": "workload"}
+      }
+    },
     "name": {"type": "string", "pattern": "^[A-Za-z0-9]", "not": {"pattern": "[^A-Za-z0-9._-]"}},
     "exact_access_name": {
       "type": "string",
@@ -141,16 +152,55 @@
         "homepage": {"$ref": "#/$defs/homepage"},
         "icon": {"$ref": "#/$defs/icon"},
         "tags": {"$ref": "#/$defs/tags"},
-        "region": {"description": "AWS region for new regional workloads in every application environment.", "type": "string", "pattern": "^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$", "not": {"pattern": "[^a-z0-9-]"}},
+        "region": {
+          "description": "AWS region for new regional workloads in every application environment.",
+          "type": "string",
+          "pattern": "^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$",
+          "not": {"pattern": "[^a-z0-9-]"}
+        },
         "environments": {
-          "description": "Environment labels mapped to registered account aliases. Each account must declare the same environment label, and each physical account serves one environment label across the platform.",
+          "description": "Ordered account references defining active placements and promotion order.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/name"},
+          "uniqueItems": true
+        },
+        "placement": {
+          "enum": ["application", "operator"],
+          "default": "application",
+          "description": "Operator placement uses protected bindings and excludes regional settings."
+        },
+        "supported_environments": {
+          "description": "Supported workload environment references, including inactive names.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/name"},
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "projects": {
           "type": "object",
-          "minProperties": 1,
           "propertyNames": {"$ref": "#/$defs/name"},
-          "additionalProperties": {"$ref": "#/$defs/name"}
+          "additionalProperties": {"$ref": "#/$defs/project"},
+          "minProperties": 1,
+          "description": "Projects keyed by globally unique ID."
         }
       },
-      "required": ["region", "environments"]
+      "required": ["projects"],
+      "if": {"required": ["placement"], "properties": {"placement": {"const": "operator"}}},
+      "then": {
+        "not": {"anyOf": [{"required": ["region"]}, {"required": ["supported_environments"]}, {"required": ["environments"]}]},
+        "properties": {
+          "projects": {
+            "additionalProperties": {
+              "properties": {
+                "environments": {"maxItems": 0},
+                "infrastructure_grants": false,
+                "deployments": {"additionalProperties": {"properties": {"service": false}}}
+              }
+            }
+          }
+        }
+      },
+      "else": {"required": ["region", "supported_environments", "environments"]}
     },
     "organization_scope": {
       "type": "object",
@@ -414,9 +464,10 @@
         "homepage": {"$ref": "#/$defs/homepage"},
         "icon": {"$ref": "#/$defs/icon"},
         "tags": {"$ref": "#/$defs/tags"},
-        "application": {"description": "Application providing this project's region and environment accounts. Requires targets and excludes a direct environments map.", "$ref": "#/$defs/name"},
-        "targets": {"description": "Exact subset of application environment labels available to this project. An empty list selects none.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
-        "repository": {"description": "Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately.", "$ref": "#/$defs/repository_url"},
+        "repository": {
+          "description": "Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately.",
+          "$ref": "#/$defs/repository_url"
+        },
         "name_prefix": {
           "description": "Optional prefix for new physical names the platform selects for this project across environments and resource kinds. Omit to use the base name alone. When set, join the prefix and base with a hyphen and validate the complete name for its resource kind. Existing and in-flight bindings keep their recorded names.",
           "type": "string",
@@ -428,7 +479,8 @@
           "type": "object",
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {
-            "type": "object", "additionalProperties": false,
+            "type": "object",
+            "additionalProperties": false,
             "properties": {"pipeline": {"description": "Platform pipeline for this job.", "$ref": "#/$defs/name"}},
             "required": ["pipeline"]
           }
@@ -438,7 +490,8 @@
           "type": "object",
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {
-            "type": "object", "additionalProperties": false,
+            "type": "object",
+            "additionalProperties": false,
             "properties": {
               "pipeline": {"description": "Platform pipeline for this deployment.", "$ref": "#/$defs/name"},
               "service": {"description": "Logical service target. Required for container-service and forbidden for other workloads.", "$ref": "#/$defs/name"}
@@ -451,22 +504,18 @@
           "type": "object",
           "propertyNames": {"enum": ["s3-bucket", "static-site"]},
           "additionalProperties": {"$ref": "#/$defs/infrastructure_grant"},
-          "properties": {
-            "static-site": {"$ref": "#/$defs/static_site_grant"}
-          }
+          "properties": {"static-site": {"$ref": "#/$defs/static_site_grant"}}
         },
         "site": {"$ref": "#/$defs/name"},
         "environments": {
-          "description": "Maps environment labels to registered account aliases. Each account must declare the same environment label. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label.",
-          "type": "object",
-          "propertyNames": {"$ref": "#/$defs/name"},
-          "additionalProperties": {"$ref": "#/$defs/name"}
+          "description": "Exact subset of application environment labels available to this project. An empty list selects none.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/name"},
+          "uniqueItems": true
         },
         "image_sources": {"description": "Image sources permitted for this project.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true}
       },
-      "required": ["repository"],
-      "dependentRequired": {"application": ["targets"], "targets": ["application"]},
-      "not": {"required": ["application", "environments"]}
+      "required": ["repository", "environments"]
     },
     "pipeline": {
       "type": "object",
@@ -505,31 +554,10 @@
         "cost_center": {"description": "Cost attribution label for the workload.", "type": "string", "minLength": 1},
         "profile": {"$ref": "#/$defs/name"},
         "stages": {
-          "description": "Complete container release route and its gates in deployment order. Use dev or prod alone, dev/prod, stage/prod, or dev/stage/prod. Each target must bind to its own physical account.",
+          "description": "Complete reviewed route. Each workload target must occur once in forward application order and be granted to the project.",
           "type": "array",
           "minItems": 1,
-          "items": {"$ref": "#/$defs/stage"},
-          "anyOf": [
-            {
-              "maxItems": 1,
-              "prefixItems": [{"properties": {"target": {"enum": ["dev", "prod"]}}}]
-            },
-            {
-              "minItems": 2, "maxItems": 2,
-              "prefixItems": [
-                {"properties": {"target": {"enum": ["dev", "stage"]}}},
-                {"properties": {"target": {"const": "prod"}}}
-              ]
-            },
-            {
-              "minItems": 3, "maxItems": 3,
-              "prefixItems": [
-                {"properties": {"target": {"const": "dev"}}},
-                {"properties": {"target": {"const": "stage"}}},
-                {"properties": {"target": {"const": "prod"}}}
-              ]
-            }
-          ]
+          "items": {"$ref": "#/$defs/stage"}
         }
       },
       "required": ["workload", "project_inputs"],
@@ -657,7 +685,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "target": {"description": "Canonical service stage bound by the project's environments map.", "enum": ["dev", "stage", "prod"]},
+        "target": {"description": "Logical workload environment name.", "$ref": "#/$defs/name"},
         "before_deploy": {"description": "Ordered gates evaluated before deployment to this target.", "type": "array", "items": {"$ref": "#/$defs/gate"}, "minItems": 1},
         "after_deploy": {"description": "Ordered gates evaluated after deployment to this target.", "type": "array", "items": {"$ref": "#/$defs/gate"}, "minItems": 1}
       },

@@ -1,0 +1,32 @@
+{
+  "tooling": {
+    "environment": "automation",
+    "kind": "tooling",
+    "eligible_for_application_placement": false
+  },
+  "shared-omega": {
+    "environment": "omega",
+    "kind": "workload",
+    "eligible_for_application_placement": true
+  },
+  "atlas-alpha": {
+    "environment": "alpha",
+    "kind": "workload",
+    "eligible_for_application_placement": true
+  },
+  "atlas-beta": {
+    "environment": "beta",
+    "kind": "workload",
+    "eligible_for_application_placement": true
+  },
+  "atlas-gamma": {
+    "environment": "gamma",
+    "kind": "workload",
+    "eligible_for_application_placement": true
+  },
+  "atlas-zeta": {
+    "environment": "zeta",
+    "kind": "workload",
+    "eligible_for_application_placement": true
+  }
+}

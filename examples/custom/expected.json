@@ -1,0 +1,72 @@
+{
+  "account_count": 6,
+  "applications": {
+    "atlas": {
+      "bindings": {
+        "alpha": "atlas-alpha",
+        "beta": "atlas-beta",
+        "gamma": "atlas-gamma",
+        "omega": "shared-omega",
+        "zeta": "atlas-zeta"
+      },
+      "order": [
+        "omega",
+        "alpha",
+        "beta",
+        "gamma",
+        "zeta"
+      ],
+      "placement": "application",
+      "region": "us-west-2",
+      "supported_only": [
+        "preview"
+      ]
+    }
+  },
+  "projects": {
+    "atlas-api": {
+      "application": "atlas",
+      "bindings": {
+        "alpha": "atlas-alpha",
+        "beta": "atlas-beta",
+        "gamma": "atlas-gamma",
+        "omega": "shared-omega",
+        "zeta": "atlas-zeta"
+      }
+    }
+  },
+  "routes": {
+    "atlas-api/release": [
+      {
+        "account_alias": "shared-omega",
+        "after_deploy": [
+          {
+            "test": "project.acceptance_test"
+          }
+        ],
+        "target": "omega"
+      },
+      {
+        "account_alias": "atlas-alpha",
+        "target": "alpha"
+      },
+      {
+        "account_alias": "atlas-beta",
+        "target": "beta"
+      },
+      {
+        "account_alias": "atlas-gamma",
+        "target": "gamma"
+      },
+      {
+        "account_alias": "atlas-zeta",
+        "before_deploy": [
+          {
+            "approval": "platform-owner"
+          }
+        ],
+        "target": "zeta"
+      }
+    ]
+  }
+}

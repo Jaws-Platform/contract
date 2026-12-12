@@ -10,6 +10,7 @@ import (
 	"io/fs"
 )
 
+//go:embed shared custom placements
 //go:embed managed-static-site/*.hcl
 //go:embed applications/*.hcl applications/registries/*.hcl
 //go:embed expressions/*.hcl expressions/*.json expressions/registries/*.hcl
