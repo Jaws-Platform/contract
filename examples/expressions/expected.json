@@ -5,6 +5,13 @@
       "environment": "dev"
     },
     "production": {
+      "access": {
+        "read_only": {
+          "users": [
+            "reviewer@example.org"
+          ]
+        }
+      },
       "aws_account_id": "333333333333",
       "description": "Production workloads behind release approval",
       "environment": "prod"

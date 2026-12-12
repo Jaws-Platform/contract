@@ -44,6 +44,57 @@ Attribute values may use the following. [Rejected files and their denials](../ex
 | `for` expressions with an optional `if` | `[for a in local.audiences : a.name if a.internal]` |
 | Conditionals and operators | `target == "prod" ? [...] : null`, `5 * 3`, `==`, `&&`, `!` |
 | Splat and indexing | `local.site_files[*].path`, `local.account_ids["production"]` |
+| `dynamic` blocks | One labeled block per element of a list, set, map or object |
+
+A `dynamic` block generates labeled blocks from data. Its label names the block type to generate. `for_each` supplies the elements, `labels` gives the one label for each generated block and `content` is its body. Inside `labels` and `content`, an iterator named after the block type has a `key` and a `value`. Set `iterator = <name>` to rename it, which a nested `dynamic` block needs when it generates the same block type. Maps and objects generate in key order and lists in index order. A generated block is checked exactly like a written one, including duplicate labels. The account registry generates its workload accounts and their access grants. [Account registry](../examples/expressions/registries/accounts.hcl)
+
+<!-- example: expressions/registries/accounts.hcl -->
+```hcl
+# Fictional account IDs for this example.
+locals {
+  account_ids = {
+    tooling     = "111111111111"
+    development = "222222222222"
+    production  = "333333333333"
+  }
+  strict_production = true
+
+  # One entry per workload account. The dynamic block below turns each into an account block.
+  workload_accounts = {
+    development = { environment = "dev", access = {} }
+    production  = { environment = "prod", access = { read_only = ["reviewer@example.org"] } }
+  }
+}
+
+account "tooling" {
+  aws_account_id = local.account_ids[local.tooling]
+  contacts       = "unmanaged"
+}
+
+# The iterator is named after the block type. It has a key and a value for each element.
+dynamic "account" {
+  for_each = local.workload_accounts
+  labels   = [account.key]
+
+  content {
+    aws_account_id = local.account_ids[account.key]
+    environment    = account.value.environment
+    description    = account.key == "production" ? "Production workloads%{if local.strict_production} behind release approval%{endif}" : null
+
+    # A nested dynamic block names its own iterator to keep the outer one readable.
+    dynamic "access" {
+      for_each = account.value.access
+      iterator = grant
+      labels   = [grant.key]
+
+      content {
+        users = grant.value
+      }
+    }
+  }
+}
+```
+<!-- end example -->
 
 The site registry filters and projects its values from locals. [Site registry](../examples/expressions/registries/sites.hcl)
 
@@ -112,7 +163,7 @@ The reader evaluates every expression first and then applies the schema and the 
 - Numbers must evaluate to whole numbers.
 - Function calls are rejected. There are no variables, modules or references to other blocks, so the result depends only on the reviewed files.
 - A local may reference other locals in any order. A cycle or an undefined name is rejected before any value is used.
-- Block labels, `contract_version` and `registries` stay literal. Project declarations stay literal.
+- Written block labels, `contract_version` and `registries` stay literal. Only `labels` in a `dynamic` block computes a label. Project declarations stay literal.
 - A refactor that evaluates to the same values is the same declaration. Compare the normalized output before and after to review one.
 
 ## Group projects into applications

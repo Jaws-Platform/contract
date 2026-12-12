@@ -7,6 +7,26 @@
     "declaration": "platform",
     "error": "local.tooling: duplicate local value"
   },
+  "dynamic-duplicate-label.hcl": {
+    "declaration": "platform",
+    "error": "account.tooling: duplicate block label"
+  },
+  "dynamic-earlier-version.hcl": {
+    "declaration": "platform",
+    "error": "dynamic: expressions require contract 0.15.0"
+  },
+  "dynamic-for-each.hcl": {
+    "declaration": "platform",
+    "error": "dynamic: for_each must be a list, set, map or object"
+  },
+  "dynamic-labels.hcl": {
+    "declaration": "platform",
+    "error": "dynamic: labels must be a list of one string"
+  },
+  "dynamic-unknown-block.hcl": {
+    "declaration": "platform",
+    "error": "dynamic: module blocks are not supported here"
+  },
   "earlier-version.hcl": {
     "declaration": "platform",
     "error": "locals: expressions require contract 0.15.0"
@@ -30,6 +50,10 @@
   "other-reference.hcl": {
     "declaration": "platform",
     "error": "only local values can be referenced"
+  },
+  "project-dynamic.hcl": {
+    "declaration": "project",
+    "error": "dynamic: project declarations accept only literal values"
   },
   "project-locals.hcl": {
     "declaration": "project",

@@ -62,8 +62,8 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 
 Update both declaration headers to `0.15.0`. No other change is required, and a platform
 written with literal values keeps the same normalized declaration. From this version the
-platform entry file and its registry files may also define `locals` and use HCL
-expressions. Project declarations stay literal. [Expressions](docs/platform.md#share-values-with-locals-and-expressions) · [Expression fixtures](examples/expressions)
+platform entry file and its registry files may also define `locals`, use HCL expressions
+and generate labeled blocks with `dynamic` blocks. Project declarations stay literal. [Expressions](docs/platform.md#share-values-with-locals-and-expressions) · [Expression fixtures](examples/expressions)
 
 ## Upgrade from 0.13.0
 

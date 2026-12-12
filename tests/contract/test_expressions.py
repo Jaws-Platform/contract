@@ -30,6 +30,8 @@ class ExpressionFixtures(unittest.TestCase):
     def test_expected_declaration_holds_values_only(self):
         """Nothing a reader must evaluate, and no reader-only block, survives normalization."""
         self.assertNotIn("locals", self.expected)
+        self.assertNotIn("dynamic", self.expected)
+        self.assertNotIn("dynamic", self.expected["account"]["production"])
         raw = (FIXTURE / "expected.json").read_text()
         for marker in ("${", "%{", "local.", "null"):
             self.assertNotIn(marker, raw)
@@ -44,7 +46,8 @@ class ExpressionFixtures(unittest.TestCase):
     def test_sources_use_each_supported_construct(self):
         source = "".join(path.read_text() for path in sorted(FIXTURE.rglob("*.hcl"))
                          if path.parent.name != "rejected")
-        for construct in ("locals {", "local.", "${", "%{if", "[for ", " if ", " ? ", "[*]", " * ", "null"):
+        for construct in ("locals {", "local.", "${", "%{if", "[for ", " if ", " ? ", "[*]", " * ", "null",
+                          'dynamic "account"', 'dynamic "access"', "iterator = "):
             self.assertIn(construct, source)
 
     def test_every_rejected_file_declares_its_denial(self):
