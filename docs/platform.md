@@ -6,9 +6,11 @@ A platform owner decides which operations and resources a repository may request
 
 Start with the platform entry file in your protected platform repository. Each registry name loads a sibling file under `registries/`. In the example, `tooling`, `development`, `staging` and `production` name existing accounts. The registry uses fictional IDs. [Entry file](../examples/platform/platform.hcl) · [Account registry](../examples/platform/registries/accounts.hcl)
 
+Bind each workload account to the one environment it serves with `environment`, such as `environment = "prod"`. Every application or project `environments` entry that names the account must use that label, so a production account cannot be mapped as `dev`. Accounts with no environment, such as tooling or management, omit the field and cannot appear in an `environments` map. [Rejected bindings](../examples/rejected/account-environment.hcl)
+
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.13.0"
+contract_version = "0.14.0"
 tooling_account  = "tooling"
 registries       = ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "infrastructure", "projects"]
 ```
@@ -68,7 +70,7 @@ project "models" {
 
 In the repository, `project = "datasets"` selects the owner’s `project "datasets"` block. The owner’s `infrastructure "private-bucket"` block defines one offering. The repository requests it with `uses` in a `resource` block. [Repository declaration](../examples/applications/project.hcl) · [Infrastructure registry](../examples/applications/registries/infrastructure.hcl)
 
-Validate every application environment, including unused ones. Each alias must resolve to a registered account. Across applications and standalone projects, each physical account can serve only one environment label. A regional executor must compare its protected target with the resolved account and region. A conflict requires review before any write. Changes to the application never relocate installed resources. Preserve their recorded bindings and review any migration separately.
+Validate every application environment, including unused ones. Each alias must resolve to a registered account that declares the same `environment`. Across applications and standalone projects, each physical account can serve only one environment label. A regional executor must compare its protected target with the resolved account and region. A conflict requires review before any write. Changes to the application never relocate installed resources. Preserve their recorded bindings and review any migration separately.
 
 ### Place applications in an organization
 
@@ -147,15 +149,18 @@ account "tooling" {
 
 account "development" {
   aws_account_id = "222222222222"
+  environment    = "dev"
 }
 
 account "staging" {
   aws_account_id = "444444444444"
+  environment    = "stage"
   contacts       = "inherit"
 }
 
 account "production" {
   aws_account_id     = "333333333333"
+  environment        = "prod"
   primary_contact    = "field-office"
   unmanaged_contacts = ["operations"]
 
@@ -220,15 +225,18 @@ account "tooling" {
 
 account "development" {
   aws_account_id = "222222222222"
+  environment    = "dev"
 }
 
 account "staging" {
   aws_account_id = "444444444444"
+  environment    = "stage"
   contacts       = "inherit"
 }
 
 account "production" {
   aws_account_id     = "333333333333"
+  environment        = "prod"
   primary_contact    = "field-office"
   unmanaged_contacts = ["operations"]
 
@@ -331,7 +339,7 @@ project "cost-reports" {
 
 Use the same URL spelling in the enrollment and the submission, including path case, any port and any `.git` suffix. Omit credentials, query strings, fragments and a trailing slash. The URL identifies the source repository. Your build process handles checkout. At deployment time, the executor must verify the submitting identity through its configured trust mechanism and match it to the enrolled repository before resolving its named operation grant.
 
-**Physical account isolation.** Resolve every enrollment environment through the account registry, including bindings with no current pipeline or resource grant. Every binding to a physical AWS account must have the same case-sensitive environment label. Projects may bind the same registered account at the same stage subject to their grants. Register each AWS account ID once. A second alias for the same ID cannot separate stages. Standalone bucket grants and site bindings retain their own approval and access requirements. [Cross-project rejection](../examples/rejected/stage-account-alias.hcl) · [Upgrade and recovery](../README.md#upgrade-from-060)
+**Physical account isolation.** Resolve every enrollment environment through the account registry, including bindings with no current pipeline or resource grant. Each bound account must declare the binding label as its `environment`. Every binding to a physical AWS account must have the same case-sensitive environment label. Projects may bind the same registered account at the same stage subject to their grants. Register each AWS account ID once. A second alias for the same ID cannot separate stages. Standalone bucket grants and site bindings retain their own approval and access requirements. [Cross-project rejection](../examples/rejected/stage-account-alias.hcl) · [Upgrade and recovery](../README.md#upgrade-from-060)
 
 ## Choose a project-wide resource name prefix
 
