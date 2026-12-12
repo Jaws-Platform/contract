@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.16.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.17.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.16.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.17.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `environments`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -217,12 +217,16 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `homepage` | no | [homepage](#homepage) |  |
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
-| `kind` | yes | one of `s3-bucket`, `static-site` | Built-in resource kind used for grants and shared quota accounting. |
+| `kind` | yes | one of `s3-bucket`, `static-site`, `image-repository` | Built-in resource kind used for grants and shared quota accounting. |
 | `origin` | no | object | Default private bucket offering for this site. A caller may select another explicitly authorized origin. |
 | `origin.uses` | yes | [name](#name) |  |
-| `visibility` | no | `"private"` | The bucket must remain private. |
+| `visibility` | no | one of `private`, `public` | A bucket must remain private. An image repository is private to its account or public for anonymous pulls, and the choice is permanent. |
 | `versioning` | no | `true` | Object versioning is enabled, including when the field is omitted. |
 | `on_removal` | yes | `"retain"` | Removing the declaration retains the infrastructure, object versions and occupied slots. |
+
+## image_repository_grant
+
+Direct grant to create image repositories. A repository depends on no other offering.
 
 ## static_site_grant
 
@@ -255,8 +259,9 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `deployments` | no | map from [name](#name) to object | Named deployments this repository may request. The owner binds each operation to its pipeline and target. |
 | `deployments.<label>.pipeline` | yes | [name](#name) | Platform pipeline for this deployment. |
 | `deployments.<label>.service` | no | [name](#name) | Logical service target. Required for container-service and forbidden for other workloads. |
-| `infrastructure_grants` | no | map from one of `s3-bucket`, `static-site` to [infrastructure_grant](#infrastructure_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
+| `infrastructure_grants` | no | map from one of `s3-bucket`, `static-site`, `image-repository` to [infrastructure_grant](#infrastructure_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
 | `infrastructure_grants.static-site` | no | [static_site_grant](#static_site_grant) |  |
+| `infrastructure_grants.image-repository` | no | [image_repository_grant](#image_repository_grant) |  |
 | `site` | no | [name](#name) |  |
 | `environments` | yes | list of [name](#name), distinct items | Exact subset of application environment labels available to this project. An empty list selects none. |
 | `image_sources` | no | list of [name](#name), distinct items | Image sources permitted for this project. |
@@ -270,7 +275,7 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `homepage` | no | [homepage](#homepage) |  |
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
-| `workload` | yes | one of `site-publish`, `private-site`, `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training`, `container-service`, `databricks-workspace` | Built-in behavior selected for the pipeline. |
+| `workload` | yes | one of `site-publish`, `private-site`, `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training`, `container-service`, `databricks-workspace`, `publish-image` | Built-in behavior selected for the pipeline. |
 | `project_inputs` | yes | list of [name](#name), distinct items | Input names the project must supply when using this pipeline. |
 | `allowed_paths` | no | list of string, min length `1`, distinct items | Source paths permitted by a mirror pipeline. |
 | `writes` | no | list of string, min length `1`, distinct items | Output locations the pipeline may write. |
@@ -282,6 +287,7 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `evaluation` | no | string, min length `1` | Type of evaluation performed by the job. |
 | `resume` | no | string, min length `1` | Checkpoint recovery policy for a training campaign. |
 | `cost_center` | no | string, min length `1` | Cost attribution label for the workload. |
+| `github_environment` | no | [name](#name) | Protected GitHub environment of the project's registered repository. Only its runs may push images. |
 | `profile` | no | [name](#name) |  |
 | `stages` | no | list of [stage](#stage), min items `1` | Complete reviewed route. Each workload target must occur once in forward application order and be granted to the project. |
 
@@ -301,6 +307,7 @@ Every pipeline requires `workload` and `project_inputs`. The table lists the ext
 | `gpu-training` | `allowed_profiles`, `reads`, `writes`, `resume` | `display_name`, `description`, `homepage`, `icon`, `tags` | `entrypoint`, `profile`, `dataset`, `output` |
 | `container-service` | `stages` | `display_name`, `description`, `homepage`, `icon`, `tags` | `acceptance_test` |
 | `databricks-workspace` | `reads`, `cost_center` | `display_name`, `description`, `homepage`, `icon`, `tags` | `reads` |
+| `publish-image` | `github_environment` | `display_name`, `description`, `homepage`, `icon`, `tags` | exactly `["repository"]` |
 
 ## gate
 

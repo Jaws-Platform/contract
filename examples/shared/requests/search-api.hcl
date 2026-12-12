@@ -1,4 +1,4 @@
-contract_version = "0.16.0"
+contract_version = "0.17.0"
 project          = "search-api"
 
 deployment "release" {

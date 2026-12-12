@@ -1,8 +1,12 @@
 # Platform guide
 
+## Upgrade from 0.16.0
+
+Update both declaration headers to 0.17.0 together. Nothing else changes. The release adds the [image repository offering and the `publish-image` workload](#offer-image-repositories-and-publishing).
+
 ## Upgrade from 0.15.0
 
-Use the same 0.16.0 header in both declarations. Start with the [shared account](../examples/shared), [five-stage service](../examples/custom) or [resource grant and operator site](../examples/placements) example. Preserve the old readers, pinned declarations, reviews, state and recovery access together until work has drained. The examples below this section that use earlier versions document their original syntax.
+Use the same header in both declarations, 0.17.0 for the current examples. Start with the [shared account](../examples/shared), [five-stage service](../examples/custom) or [resource grant and operator site](../examples/placements) example. Preserve the old readers, pinned declarations, reviews, state and recovery access together until work has drained. The examples below this section that use earlier versions document their original syntax.
 
 1. Load `environments` and retire the `projects` registry. Declare each logical name once. Optional nonblank display names and descriptions affect the catalog only. The kind defaults to `workload`. Only workloads can host application operations. Associate every account with one environment reference, even when unused. The selected tooling alias must resolve to kind `tooling`. Register the verified management account under kind `management`.
 2. For regional placement set a region and supported workload names, then list active account references in promotion order. An empty active list permits onboarding. Each active name must be supported and unique. Sharing an account shares neither project permissions nor services. OU membership includes all active accounts.
@@ -660,3 +664,65 @@ Removing the request retains the site, origin, object versions and both slots.
 Keep previously published sites on their existing bindings until an owner reviews and adopts the
 exact live site. Private sites continue to use their separate audience and mount settings.
 [Default origin](../examples/managed-static-site/platform.hcl) · [Caller-selected origin](../examples/managed-static-site/composed-platform.hcl)
+
+## Offer image repositories and publishing
+
+Register an `image-repository` offering for each visibility you allow. A `public` repository serves anonymous pulls. A `private` one stays inside its account. The choice is permanent for a created repository, and removing a request retains the repository and its slot. [Offerings and pipeline](../examples/images/platform.hcl)
+
+<!-- example: images/platform.hcl -->
+```hcl
+contract_version = "0.17.0"
+tooling_account  = "tools"
+registries       = ["environments", "accounts", "applications"]
+
+infrastructure "public-image" {
+  kind       = "image-repository"
+  visibility = "public"
+  on_removal = "retain"
+}
+
+infrastructure "private-image" {
+  kind       = "image-repository"
+  visibility = "private"
+  on_removal = "retain"
+}
+
+pipeline "image-release" {
+  workload           = "publish-image"
+  project_inputs     = ["repository"]
+  github_environment = "publish"
+}
+```
+<!-- end example -->
+
+Grant the kind under `infrastructure_grants["image-repository"]`, with the same ceiling, environment, name and approval fields as a bucket grant. The grant must list `infrastructure` and takes no `dependencies`. A project can then request its repository before it has built an image.
+
+Bind a job to a `publish-image` pipeline to let the project's repository push. The pipeline delegates exactly one input, `repository`, and fixes `github_environment`. Only runs of the enrolled repository in that protected GitHub environment may push, and only to repositories the project itself declares. [Enrollment](../examples/images/registries/applications.hcl)
+
+<!-- example: images/registries/applications.hcl -->
+```hcl
+application "gateway" {
+  region                 = "us-east-1"
+  supported_environments = [environment.prod]
+  environments           = [account.production]
+
+  projects = {
+    gateway = {
+      repository   = "https://github.com/example/gateway"
+      environments = [environment.prod]
+      jobs         = { publish = { pipeline = "image-release" } }
+      infrastructure_grants = {
+        "image-repository" = {
+          infrastructure  = ["public-image", "private-image"]
+          environments    = [environment.prod]
+          max_per_project = 2
+          allowed_names   = ["gateway", "gateway-builds"]
+        }
+      }
+    }
+  }
+}
+```
+<!-- end example -->
+
+The executor must check that every `repository` input names an image repository declared by the same project, in an environment the grant covers. It derives the publisher's trust from the enrollment's exact repository URL and the pipeline's environment name. Project inputs cannot widen either. Schema conformance grants no push authority.

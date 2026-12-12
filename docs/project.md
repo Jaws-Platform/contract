@@ -7,7 +7,7 @@ Account contacts belong to the platform owner. Project HCL cannot set contact re
 For a platform upgrading from 0.14.0, update your version to 0.15.0 together with the owner. Project declarations need no other change, and they stay literal: expressions are a platform feature. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0140)
 
 
-For 0.16.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. See the [application migration guide](platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
+For 0.16.0 and 0.17.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. See the [application migration guide](platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
 
 ## Request a private bucket
 
@@ -131,3 +131,33 @@ The bucket uses one S3 slot and the site uses one hosting slot. A ready compatib
 keeps its original S3 slot when attached. The owner reviews the exact portion of the
 bucket eligible for public serving.
 [Composed declaration](../examples/managed-static-site/composed-project.hcl)
+
+## Publish a container image
+
+Request the repository first, then name it in the publish job. The gateway team declares a public repository, a private one for intermediate builds, and one job. [Tested image project](../examples/images/requests/gateway.hcl) · [Platform grant](platform.md#offer-image-repositories-and-publishing)
+
+<!-- example: images/requests/gateway.hcl -->
+```hcl
+contract_version = "0.17.0"
+project          = "gateway"
+
+resource "gateway" {
+  uses        = "public-image"
+  environment = "prod"
+}
+
+resource "gateway-builds" {
+  uses        = "private-image"
+  environment = "prod"
+  keep_images = 20
+}
+
+job "publish" {
+  inputs = { repository = "gateway" }
+}
+```
+<!-- end example -->
+
+`uses` selects a granted offering, which fixes whether the repository is public or private. `keep_images` keeps that many of the newest images and expires the rest. Omit it to keep every image. It applies to image repositories only.
+
+The `repository` input names one of your own `resource` labels, or a list of them. After the owner applies the request, the returned binding gives the registry address and the role your workflow assumes from the owner's chosen GitHub environment. The job cannot push to a repository another project declared.
