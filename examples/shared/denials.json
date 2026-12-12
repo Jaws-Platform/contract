@@ -1,0 +1,3 @@
+[
+  {"id": "shared-dev-does-not-grant-production", "patch": [{"op": "replace", "path": "/application/search/projects/search-api/deployments/release/pipeline", "value": "service-release"}]}
+]

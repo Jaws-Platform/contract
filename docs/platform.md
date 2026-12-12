@@ -1,5 +1,54 @@
 # Platform guide
 
+## Upgrade from 0.15.0
+
+Use the same 0.16.0 header in both declarations. Start with the [shared account](../examples/shared), [five-stage service](../examples/custom) or [resource grant and operator site](../examples/placements) example. Preserve the old readers, pinned declarations, reviews, state and recovery access together until work has drained. The examples below this section that use earlier versions document their original syntax.
+
+1. Load `environments` and retire the `projects` registry. Declare each logical name once. Optional nonblank display names and descriptions affect the catalog only. The kind defaults to `workload`. Only workloads can host application operations. Associate every account with one environment reference, even when unused. The selected tooling alias must resolve to kind `tooling`. Register the verified management account under kind `management`.
+2. For regional placement set a region and supported workload names, then list active account references in promotion order. An empty active list permits onboarding. Each active name must be supported and unique. Sharing an account shares neither project permissions nor services. OU membership includes all active accounts.
+3. Move each enrollment into exactly one application's nonempty `projects` map. Keep the global ID and repository URL. Replace targets and direct account maps with an explicit set of active environment references. Grants can narrow this set and approval scopes can narrow each grant. Keep repository requests literal. A service pipeline selects a nonempty forward subsequence of permitted names, with gates in authored order. No spelling implies a gate.
+4. For owner-bound publications and mirrors use `placement = "operator"`, omit region, supported names and active accounts, and set each project’s `environments = []`. Managed hosting, services and resource grants require workload placement. Protected AWS destinations still exclude administrative accounts.
+5. Review changes to resolved permissions, account IDs, regions and gates before switching. Reissue reviews for the new policy. Preserve recorded physical names, state keys and recovery bindings.
+
+Write references as `environment.dev`, `environment["qa.eu"]` or `account.shared-development`. Quoting the whole reference, computing an index or reading extra attributes is invalid. In a dynamic account block use an explicit iterator such as `row` and pass the typed local table entry through `row.value.environment`.
+
+<!-- example: shared/registries/applications.hcl -->
+```hcl
+application "catalog" {
+  region                 = "us-east-1"
+  supported_environments = [environment.dev, environment.prod]
+  environments           = [account.shared-development, account.catalog-production]
+
+  projects = {
+    catalog-api = {
+      repository    = "https://github.com/example/catalog-api"
+      environments  = [environment.dev, environment.prod]
+      image_sources = ["catalog-images"]
+      deployments   = { release = { pipeline = "service-release", service = "catalog-api" } }
+    }
+  }
+}
+
+application "search" {
+  region                 = "us-east-1"
+  supported_environments = [environment.dev, environment.prod]
+  environments           = [account.shared-development, account.search-production]
+
+  projects = {
+    search-api = {
+      repository    = "https://github.com/example/search-api"
+      environments  = [environment.dev]
+      image_sources = ["search-images"]
+      deployments   = { release = { pipeline = "development-only", service = "search-api" } }
+    }
+  }
+}
+```
+<!-- end example -->
+
+## Earlier contracts through 0.15.0
+
+
 A platform owner decides which operations and resources a repository may request and which settings belong to the platform. The examples grant a docs team a site publisher, a forecast team a training job and two service deployments, and a reports team a private bucket offering.
 
 ## Register accounts and load the platform

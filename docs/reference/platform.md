@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.15.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.16.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,9 +8,9 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.15.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.16.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
-| `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `projects`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
+| `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `environments`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
 | `account.<label>.display_name` | no | [display_name](#display_name) |  |
 | `account.<label>.description` | no | [description](#description) |  |
@@ -18,12 +18,12 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 | `account.<label>.icon` | no | [icon](#icon) |  |
 | `account.<label>.tags` | no | [tags](#tags) |  |
 | `account.<label>.aws_account_id` | yes | string, max length `12`, matches `^[0-9]{12}$` | Twelve-digit identifier of an existing AWS account. |
-| `account.<label>.environment` | no | [name](#name) | Environment label this account serves. Every application or project environment binding that names this account must use this label. Omit it for accounts that serve no environment, such as tooling or management; such accounts cannot be bound to an environment. |
+| `account.<label>.environment` | yes | [name](#name) | Exactly one environment reference for every account, including administrative and inactive accounts. |
 | `account.<label>.access` | no | [access](#access) | Additional workforce grants on this registered member account alone. |
 | `account.<label>.primary_contact` | no | [name](#name) or [primary_contact](#primary_contact) | Complete primary override, by registry label or inline record. |
 | `account.<label>.contacts` | no | one of `inherit`, `unmanaged` or [alternate_overrides](#alternate_overrides) | Alternate overrides by role. Omission and inherit select defaults for verified members. Set inherit to opt the management account into organization defaults. Set unmanaged to preserve all four live records. |
 | `account.<label>.unmanaged_contacts` | no | list of one of `primary`, `billing`, `security`, `operations`, distinct items | Roles whose live AWS record should be preserved and whose JAWS ownership should be released if held. |
-| `application` | no | map from [name](#name) to [application](#application) | Shared workload placement for related repositories. |
+| `application` | yes | map from [name](#name) to [application](#application) | Applications and their enrolled projects. |
 | `organization` | no | map from [name](#name) to [organization_scope](#organization_scope) | One locally named, verified AWS organization. Grants here cover all its active, registered member accounts. |
 | `primary_contact` | no | map from [name](#name) to [primary_contact](#primary_contact) | Reusable primary records declared as named blocks in contacts.hcl. |
 | `alternate_contact` | no | map from [name](#name) to [alternate_contact](#alternate_contact) | Reusable alternate records declared as named blocks in contacts.hcl. |
@@ -31,8 +31,16 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 | `profile` | no | map from [name](#name) to [profile](#profile) |  |
 | `pipeline` | no | map from [name](#name) to [pipeline](#pipeline) |  |
 | `infrastructure` | no | map from [name](#name) to [infrastructure](#infrastructure) | Platform offerings keyed by the label a project selects in its resource declaration. |
-| `project` | yes | map from [name](#name) to [project](#project) |  |
+| `environment` | yes | map from [name](#name) to [environment](#environment) |  |
 | `site` | no | map from [name](#name) to [site](#site) |  |
+
+## environment
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `display_name` | no | [display_name](#display_name) |  |
+| `description` | no | [description](#description) |  |
+| `kind` | no | one of `workload`, `tooling`, `management` | Only workload environments can host applications. |
 
 ## name
 
@@ -71,8 +79,11 @@ String labels for catalog search and grouping. These have no effect on infrastru
 | `homepage` | no | [homepage](#homepage) |  |
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
-| `region` | yes | string, matches `^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$`, excludes pattern `[^a-z0-9-]` | AWS region for new regional workloads in every application environment. |
-| `environments` | yes | map from [name](#name) to [name](#name) | Environment labels mapped to registered account aliases. Each account must declare the same environment label, and each physical account serves one environment label across the platform. |
+| `region` | no | string, matches `^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$`, excludes pattern `[^a-z0-9-]` | AWS region for new regional workloads in every application environment. |
+| `environments` | no | list of [name](#name), distinct items | Ordered account references defining active placements and promotion order. |
+| `placement` | no | one of `application`, `operator` | Operator placement uses protected bindings and excludes regional settings. |
+| `supported_environments` | no | list of [name](#name), min items `1`, distinct items | Supported workload environment references, including inactive names. |
+| `projects` | yes | map from [name](#name) to [project](#project) | Projects keyed by globally unique ID. |
 
 ## organization_scope
 
@@ -237,8 +248,6 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `homepage` | no | [homepage](#homepage) |  |
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
-| `application` | no | [name](#name) | Application providing this project's region and environment accounts. Requires targets and excludes a direct environments map. |
-| `targets` | no | list of [name](#name), distinct items | Exact subset of application environment labels available to this project. An empty list selects none. |
 | `repository` | yes | [repository_url](#repository_url) | Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately. |
 | `name_prefix` | no | string, matches `^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`, excludes pattern `[^a-z0-9-]` | Optional prefix for new physical names the platform selects for this project across environments and resource kinds. Omit to use the base name alone. When set, join the prefix and base with a hyphen and validate the complete name for its resource kind. Existing and in-flight bindings keep their recorded names. |
 | `jobs` | no | map from [name](#name) to object | Named jobs this repository may request. The owner selects the pipeline for each operation. |
@@ -249,7 +258,7 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `infrastructure_grants` | no | map from one of `s3-bucket`, `static-site` to [infrastructure_grant](#infrastructure_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
 | `infrastructure_grants.static-site` | no | [static_site_grant](#static_site_grant) |  |
 | `site` | no | [name](#name) |  |
-| `environments` | no | map from [name](#name) to [name](#name) | Maps environment labels to registered account aliases. Each account must declare the same environment label. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label. |
+| `environments` | yes | list of [name](#name), distinct items | Exact subset of application environment labels available to this project. An empty list selects none. |
 | `image_sources` | no | list of [name](#name), distinct items | Image sources permitted for this project. |
 
 ## pipeline
@@ -274,7 +283,7 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `resume` | no | string, min length `1` | Checkpoint recovery policy for a training campaign. |
 | `cost_center` | no | string, min length `1` | Cost attribution label for the workload. |
 | `profile` | no | [name](#name) |  |
-| `stages` | no | list of [stage](#stage), min items `1` | Complete container release route and its gates in deployment order. Use dev or prod alone, dev/prod, stage/prod, or dev/stage/prod. Each target must bind to its own physical account. |
+| `stages` | no | list of [stage](#stage), min items `1` | Complete reviewed route. Each workload target must occur once in forward application order and be granted to the project. |
 
 ### Fields by workload
 
@@ -326,6 +335,6 @@ Choose this form for `test`.
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `target` | yes | one of `dev`, `stage`, `prod` | Canonical service stage bound by the project's environments map. |
+| `target` | yes | [name](#name) | Logical workload environment name. |
 | `before_deploy` | no | list of [gate](#gate), min items `1` | Ordered gates evaluated before deployment to this target. |
 | `after_deploy` | no | list of [gate](#gate), min items `1` | Ordered gates evaluated after deployment to this target. |

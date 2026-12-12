@@ -1,0 +1,79 @@
+{
+  "account_count": 4,
+  "applications": {
+    "catalog": {
+      "placement": "application",
+      "region": "us-east-1",
+      "order": [
+        "dev",
+        "prod"
+      ],
+      "bindings": {
+        "dev": "shared-development",
+        "prod": "catalog-production"
+      },
+      "supported_only": []
+    },
+    "search": {
+      "placement": "application",
+      "region": "us-east-1",
+      "order": [
+        "dev",
+        "prod"
+      ],
+      "bindings": {
+        "dev": "shared-development",
+        "prod": "search-production"
+      },
+      "supported_only": []
+    }
+  },
+  "projects": {
+    "catalog-api": {
+      "application": "catalog",
+      "bindings": {
+        "dev": "shared-development",
+        "prod": "catalog-production"
+      }
+    },
+    "search-api": {
+      "application": "search",
+      "bindings": {
+        "dev": "shared-development"
+      }
+    }
+  },
+  "routes": {
+    "catalog-api/release": [
+      {
+        "target": "dev",
+        "account_alias": "shared-development",
+        "after_deploy": [
+          {
+            "test": "project.acceptance_test"
+          }
+        ]
+      },
+      {
+        "target": "prod",
+        "account_alias": "catalog-production",
+        "before_deploy": [
+          {
+            "approval": "platform-owner"
+          }
+        ]
+      }
+    ],
+    "search-api/release": [
+      {
+        "target": "dev",
+        "account_alias": "shared-development",
+        "after_deploy": [
+          {
+            "test": "project.acceptance_test"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -8,6 +8,9 @@
 
 The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage and managed public hosting. The platform owner can declare workforce access, native directory group rosters and desired AWS account contacts. Account contact preview and apply require a supporting owner-operated executor.
 
+
+For 0.16.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. See the [application migration guide](docs/platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
+
 ## Documentation
 
 | Author | Guide | Generated field reference |
@@ -22,7 +25,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and ownership rules. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.15.0"
+contract_version = "0.16.0"
 project          = "docs"
 
 deployment "publish" {
@@ -30,26 +33,26 @@ deployment "publish" {
 }
 ```
 
-The platform binds `docs.deployments.publish` to the `public-site` pipeline. The enrollment points to `site "product-docs"`, which owns `index.html` and `assets/site.css`. A build that contains an unowned key must report a conflict. An unowned file missing from a build stays in place. A project that supplies `inputs.site` to redirect publication to the staff handbook must be rejected. [Project declaration](examples/projects/docs.hcl) · [Pipelines](examples/platform/registries/pipelines.hcl) · [Projects](examples/platform/registries/projects.hcl) · [Sites](examples/platform/registries/sites.hcl) · [Rejected example](examples/rejected/retarget.hcl)
+The owner grants the operation under `application "publishing"` with `placement = "operator"`, a `projects.docs` entry, an exact repository, an empty environment set, a site and a publish binding. The project cannot redirect the destination. [Current examples](examples/placements) · [Earlier site example, 0.15.0](examples/platform/registries/projects.hcl)
 
 ## Platform registries
 
 | Registry | What the platform owner sets |
 | --- | --- |
 | [Pipelines](examples/platform/registries/pipelines.hcl) | Each `pipeline` selects a built-in `workload`, lists delegated `project_inputs` and defines policy such as release gates. |
-| [Applications](examples/applications/registries/applications.hcl) | Each `application` sets the region and maps environments to AWS accounts for one or more projects. A project selects a subset with `targets`. |
-| [Projects](examples/platform/registries/projects.hcl) | Each `project` identifies the project's repository by its full HTTPS URL. Its optional `jobs` and `deployments` maps bind exact operation labels to pipelines. It can also grant resource offerings, bind a site and choose a project-wide name prefix, approved image sources and environment accounts. |
+| [Environments](examples/custom/registries/environments.hcl) | Stable logical names with workload, tooling or management kind. |
+| [Applications](examples/shared/registries/applications.hcl) | Applications own the globally unique project entries. Each regional application orders active account references. Each project explicitly selects its permitted environment references and receives independent grants. |
 | [Infrastructure](examples/platform/registries/infrastructure.hcl) | Each `infrastructure` names an offering. S3 offerings fix private visibility, versioning and retention. A static-site offering names its private origin offering. |
 | [Sites](examples/platform/registries/sites.hcl) | Each `site` defines its URL and publisher ownership as exact keys, globs, or both. A private site also specifies its audience. |
 | [Compute profiles](examples/platform/registries/profiles.hcl) | Each `profile` fixes an instance type, purchase option and runtime limit. The example trainer selects `gpu-small` through a delegated input. |
-| [Accounts](examples/platform/registries/accounts.hcl) | Each `account` gives an existing AWS account a local alias for tooling or an environment. An optional nested `access` block grants people or groups a permission set on that account. The examples use fictional IDs. |
+| [Accounts](examples/shared/registries/accounts.hcl) | Each `account` binds one physical ID and one required environment reference. An optional nested `access` block grants people or groups a permission set on that account. The examples use fictional IDs. |
 | [Organizations](examples/platform/registries/organizations.hcl) | Place accounts in OUs and declare inherited `access` at the organization or OU level. |
 | [Contacts](examples/platform/registries/contacts.hcl) | Declare reusable primary and alternate records for organization defaults, OU defaults and account overrides. |
 | [Identities](examples/platform/registries/identities.hcl) | Optionally declare a native `managed_group` and its direct member usernames. Directory-owned groups can be used without a declaration. |
 
 The platform entry file loads each named registry from `registries/<name>.hcl` relative to itself. Each file contains its registry’s block kinds. The `contacts` registry carries both `primary_contact` and `alternate_contact`. A small platform can declare other registry kinds inline when it omits their registry from the list. Labels resolve across the complete platform. A project file declares its own resources and operations. [Platform entry file](examples/platform/platform.hcl)
 
-## Project deployments and jobs
+## Project deployments and jobs in 0.15.0
 
 A `deployment` updates an enrolled target. A `job` runs a bounded task and can produce durable output. In the forecast example, `job "train"` writes a candidate model. The team separately submits `deployment "release"` to promote a service image through dev and prod. Its `api-release` pipeline requires a smoke test, a 15-minute healthy period and production approval. A separate `release-status` deployment in that repository binds the production-only `status-release` pipeline to `forecast-status`. The handbook and public docs projects each select a publishing directory, with different site access policies set by the platform. [Forecast project](examples/projects/forecast.hcl) · [Staff handbook](examples/projects/handbook.hcl)
 

@@ -1,6 +1,7 @@
 """Check the public fixtures. Runtime authorization belongs to each executor."""
 
 import json
+import re
 from copy import deepcopy
 from pathlib import Path
 import unittest
@@ -16,7 +17,7 @@ REGISTRIES = {
     "contacts": ("primary_contact", "alternate_contact"),
     "pipelines": ("pipeline",), "profiles": ("profile",),
     "sites": ("site",), "infrastructure": ("infrastructure",), "projects": ("project",),
-    "applications": ("application",),
+    "applications": ("application",), "environments": ("environment",),
     # Read historical examples as authored before validating against their tagged schemas.
     "onboarding": ("onboarding",), "resource_types": ("resource_type",),
 }
@@ -47,27 +48,51 @@ HCL_VALUE_OPTIONS = hcl2.SerializationOptions(
 )
 
 
-def read_fixture(path, block_types):
+class Traversal(str):
+    """Keep unquoted expressions distinct from interpolated strings."""
+
+
+def typed_values(value):
+    if isinstance(value, dict):
+        return {typed_values(key): typed_values(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [typed_values(item) for item in value]
+    if isinstance(value, str):
+        if value.startswith('"'):
+            return json.loads(value)
+        if value.startswith("${"):
+            return Traversal(value)
+    return value
+
+
+def read_fixture(path, block_types, typed=False):
     with path.open(encoding="utf-8") as source:
+        if typed:
+            opts = hcl2.SerializationOptions(explicit_blocks=False, with_comments=False)
+            raw = hcl2.load(source, serialization_options=opts)
+            return normalize_blocks(typed_values(raw), block_types, path)
         return normalize_blocks(hcl2.load(source, serialization_options=HCL_VALUE_OPTIONS), block_types, path)
 
 
 def read_platform(folder):
     kinds = [kind for kinds in REGISTRIES.values() for kind in kinds]
     platform = read_fixture(folder / "platform.hcl", kinds)
+    typed = platform.get("contract_version") == "0.16.0"
+    if typed:
+        platform = read_fixture(folder / "platform.hcl", kinds, typed=True)
     if platform.keys() & {"primary_contact", "alternate_contact"}:
         raise ValueError("Named contacts must be declared in registries/contacts.hcl")
     for name in platform["registries"]:
         kinds = REGISTRIES[name]
-        fragment = read_fixture(folder / "registries" / f"{name}.hcl", kinds)
+        fragment = read_fixture(folder / "registries" / f"{name}.hcl", kinds, typed=typed)
         if not fragment or fragment.keys() - set(kinds) or fragment.keys() & platform.keys():
             raise ValueError(f"Expected only {', '.join(kinds)} blocks in {name}.hcl, from one source")
         platform.update(fragment)
     return platform
 
 
-def validator(kind, root=ROOT):
-    schema = json.loads((root / "schema" / f"{kind}.schema.json").read_text())
+def validator(kind, root=ROOT, version="v0.15.0"):
+    schema = json.loads((root / "schema" / (version if root == ROOT else "") / f"{kind}.schema.json").read_text())
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
@@ -581,3 +606,91 @@ class PublicExamples(unittest.TestCase):
                       ["assets/a**"], ["assets/***"], ["assets/*[ab]"], ["assets/*?"]):
             with self.subTest(invalid=paths):
                 self.assertFalse(accepts({"owned_paths": paths}))
+
+
+def resolve_references(platform):
+    """Check the traversal spelling in the literal conformance examples."""
+
+    def reference(value, namespace):
+        match = isinstance(value, Traversal) and re.fullmatch(
+            r'\$\{' + namespace + r'(?:\.([\w-]+)|\["([\w.-]+)"\])\}', value)
+        if not match:
+            raise ValueError(f"expected {namespace} reference, got {value!r}")
+        name = match[1] or match[2]
+        if name not in platform[namespace]:
+            raise ValueError(f"undeclared {namespace} {name}")
+        return name
+
+    def scope(record, field, namespace="environment"):
+        if field in record:
+            record[field] = [reference(item, namespace) for item in record[field]]
+
+    for env in platform["environment"].values():
+        env.setdefault("kind", "workload")
+    for account in platform["account"].values():
+        account["environment"] = reference(account.get("environment"), "environment")
+    for app in platform["application"].values():
+        scope(app, "supported_environments")
+        scope(app, "environments", "account")
+        for project in app["projects"].values():
+            scope(project, "environments")
+            for grant in project.get("infrastructure_grants", {}).values():
+                scope(grant, "environments")
+                scope(grant, "approval_required_in")
+    return platform
+
+
+class ApplicationContract(unittest.TestCase):
+    def test_examples(self):
+        for name in ("shared", "custom"):
+            folder = EXAMPLES / name
+            hub = resolve_references(read_platform(folder))
+            validator("platform", version="").validate(hub)
+            expected = json.loads((folder / "expected.json").read_text())
+            for label, app in hub["application"].items():
+                order = [hub["account"][a]["environment"] for a in app["environments"]]
+                self.assertEqual(order, expected["applications"][label]["order"])
+                for key, project in app["projects"].items():
+                    request = read_fixture(folder / "requests" / f"{key}.hcl", ["deployment"])
+                    validator("project", version="").validate(request)
+                    self.assertEqual(request["project"], key)
+                    self.assertEqual(set(project["environments"]), set(expected["projects"][key]["bindings"]))
+                    for binding in project["deployments"].values():
+                        stages = hub["pipeline"][binding["pipeline"]]["stages"]
+                        route = [stage["target"] for stage in stages]
+                        self.assertEqual(route, [e for e in order if e in route])
+                        self.assertLessEqual(set(route), set(project["environments"]))
+
+    def test_source_kind_and_closed_shape(self):
+        hub = read_platform(EXAMPLES / "custom")
+        for wrong in ("omega", "${environment.omega}", Traversal("${account.omega}"), Traversal("${environment.omega.id}"), {"name": "omega"}):
+            bad = deepcopy(hub)
+            bad["account"]["shared-omega"]["environment"] = wrong
+            with self.assertRaises(ValueError):
+                resolve_references(bad)
+        schema = validator("platform", version="")
+        resolved = resolve_references(hub)
+        self.assertFalse(schema.is_valid(dict(resolved, project={})))
+        app = resolved["application"]["atlas"]
+        app["projects"]["atlas-api"]["targets"] = []
+        self.assertFalse(schema.is_valid(resolved))
+
+    def test_operator_and_grant(self):
+        folder = EXAMPLES / "placements"
+        raw = read_platform(folder)
+        schema = validator("platform", version="")
+        hub = resolve_references(deepcopy(raw))
+        schema.validate(hub)
+        for request in (folder / "requests").glob("*.hcl"):
+            validator("project", version="").validate(read_fixture(request, ["deployment", "resource"]))
+        for key in ("environments", "approval_required_in"):
+            bad = deepcopy(raw)
+            bad["application"]["observations"]["projects"]["gauges"]["infrastructure_grants"]["s3-bucket"][key] = ["eu.live"]
+            with self.assertRaises(ValueError):
+                resolve_references(bad)
+        for changes in ({"region": "eu-west-1"}, {"environments": []}, {"supported_environments": ["eu.live"]}):
+            bad = deepcopy(hub)
+            bad["application"]["publishing"].update(changes)
+            self.assertFalse(schema.is_valid(bad))
+        hub["application"]["publishing"]["projects"]["docs"]["infrastructure_grants"] = {}
+        self.assertFalse(schema.is_valid(hub))
