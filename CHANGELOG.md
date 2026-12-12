@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.0](https://github.com/Jaws-Platform/contract/compare/v0.16.0...v0.17.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** add image repositories and the publish-image workload ([#38](https://github.com/Jaws-Platform/contract/issues/38))
+
+### Features
+
+* **schema:** add image repositories and the publish-image workload ([#38](https://github.com/Jaws-Platform/contract/issues/38)) ([aa58919](https://github.com/Jaws-Platform/contract/commit/aa58919ecec441278b5906d188528697e573d9ce))
+
 ## [0.16.0](https://github.com/Jaws-Platform/contract/compare/v0.15.0...v0.16.0) (2026-12-12)
 
 
