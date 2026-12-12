@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.0](https://github.com/Jaws-Platform/contract/compare/v0.15.0...v0.16.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** version application placement and typed environment references
+
+### Features
+
+* **schema:** version application placement and typed environment references ([14d2e3b](https://github.com/Jaws-Platform/contract/commit/14d2e3b351b71ea68a3575cd7a0d3e6b9664de08))
+
 ## [0.15.0](https://github.com/Jaws-Platform/contract/compare/v0.14.0...v0.15.0) (2026-12-12)
 
 
