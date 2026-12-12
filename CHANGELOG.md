@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.14.0](https://github.com/Jaws-Platform/contract/compare/v0.13.0...v0.14.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** bind each registered account to the environment it serves ([#32](https://github.com/Jaws-Platform/contract/issues/32))
+
+### Features
+
+* **schema:** bind each registered account to the environment it serves ([#32](https://github.com/Jaws-Platform/contract/issues/32)) ([9bb19ce](https://github.com/Jaws-Platform/contract/commit/9bb19ceedaeca341aea35cf4a6d0b88cf3b63e30))
+
 ## [0.13.0](https://github.com/Jaws-Platform/contract/compare/v0.12.0...v0.13.0) (2026-12-07)
 
 
