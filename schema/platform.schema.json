@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.13.0",
+  "title": "JAWS platform · normalized HCL 0.14.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.13.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.14.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
@@ -25,6 +25,7 @@
           "icon": {"$ref": "#/$defs/icon"},
           "tags": {"$ref": "#/$defs/tags"},
           "aws_account_id": {"description": "Twelve-digit identifier of an existing AWS account.", "type": "string", "pattern": "^[0-9]{12}$", "maxLength": 12},
+          "environment": {"description": "Environment label this account serves. Every application or project environment binding that names this account must use this label. Omit it for accounts that serve no environment, such as tooling or management; such accounts cannot be bound to an environment.", "$ref": "#/$defs/name"},
           "access": {"description": "Additional workforce grants on this registered member account alone.", "$ref": "#/$defs/access"},
           "primary_contact": {"description": "Complete primary override, by registry label or inline record.", "oneOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/primary_contact"}]},
           "contacts": {
@@ -142,7 +143,7 @@
         "tags": {"$ref": "#/$defs/tags"},
         "region": {"description": "AWS region for new regional workloads in every application environment.", "type": "string", "pattern": "^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$", "not": {"pattern": "[^a-z0-9-]"}},
         "environments": {
-          "description": "Environment labels mapped to registered account aliases. Each physical account serves one environment label across the platform.",
+          "description": "Environment labels mapped to registered account aliases. Each account must declare the same environment label, and each physical account serves one environment label across the platform.",
           "type": "object",
           "minProperties": 1,
           "propertyNames": {"$ref": "#/$defs/name"},
@@ -456,7 +457,7 @@
         },
         "site": {"$ref": "#/$defs/name"},
         "environments": {
-          "description": "Maps environment labels to registered account aliases. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label.",
+          "description": "Maps environment labels to registered account aliases. Each account must declare the same environment label. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label.",
           "type": "object",
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {"$ref": "#/$defs/name"}

@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS project · normalized HCL 0.13.0",
+  "title": "JAWS project · normalized HCL 0.14.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.13.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.14.0"},
     "project": {"description": "Project ID assigned by the platform project block.", "$ref": "#/$defs/name"},
     "deployment": {
       "description": "Named operation that updates an enrolled target.",

@@ -86,6 +86,19 @@ def conflicting_stage_bindings(platform):
             if len({stage for _, stage, _ in bindings}) > 1}
 
 
+def account_environment_mismatches(platform):
+    """Map each environment binding to its account's declared label where the two differ."""
+    bindings = {f"project/{name}": entry
+                for name, entry in platform.get("project", platform.get("onboarding", {})).items()}
+    for name, app in platform.get("application", {}).items():
+        bindings[f"application/{name}"] = app
+    accounts = platform.get("account", {})
+    return {(binding, stage): (alias, accounts[alias].get("environment"))
+            for binding, enrollment in bindings.items()
+            for stage, alias in enrollment.get("environments", {}).items()
+            if alias in accounts and accounts[alias].get("environment") != stage}
+
+
 def project_environments(platform, entry):
     if "application" not in entry:
         return entry.get("environments", {})
@@ -189,6 +202,7 @@ class PublicExamples(unittest.TestCase):
         self.platform_schema.validate(hub)
         self.assertIn(hub["tooling_account"], hub["account"])
         self.assertEqual(conflicting_stage_bindings(hub), {})
+        self.assertEqual(account_environment_mismatches(hub), {})
         check_operation_grants(hub)
         for registration in hub["project"].values():
             if "site" in registration:
@@ -219,6 +233,26 @@ class PublicExamples(unittest.TestCase):
         self.assertEqual(conflicting_stage_bindings(hub),
                          {"222222222222": {("api", "dev", "api-development"),
                                            ("web", "prod", "web-production")}})
+
+    def test_rejected_account_environment_bindings(self):
+        hub = read_fixture(EXAMPLES / "rejected/account-environment.hcl", ["account", "application", "project"])
+        self.platform_schema.validate(hub)
+        self.assertEqual(account_environment_mismatches(hub),
+                         {("application/research", "prod"): ("development", "dev"),
+                          ("application/research", "dev"): ("shared", None)})
+
+    def test_account_environment_binds_every_enrollment(self):
+        hub = deepcopy(self.platform)
+        for value in ["", "-prod", ["prod"], 1]:
+            with self.subTest(value=value):
+                hub["account"]["production"]["environment"] = value
+                self.assertFalse(self.platform_schema.is_valid(hub))
+        hub["account"]["production"]["environment"] = "stage"
+        self.platform_schema.validate(hub)
+        self.assertIn(("project/forecast", "prod"), account_environment_mismatches(hub))
+        del hub["account"]["production"]["environment"]
+        self.assertIn(("project/forecast", "prod"), account_environment_mismatches(hub))
+        self.assertNotIn("environment", self.platform["account"]["tooling"])
 
     def test_onboarded_projects_match_their_grants(self):
         projects = sorted((EXAMPLES / "projects").glob("*.hcl"))

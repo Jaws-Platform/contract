@@ -1,4 +1,4 @@
-contract_version = "0.13.0"
+contract_version = "0.14.0"
 tooling_account  = "tooling"
 
 account "tooling" {
@@ -7,6 +7,7 @@ account "tooling" {
 
 account "production" {
   aws_account_id = "333333333333"
+  environment    = "prod"
 }
 
 infrastructure "site-bucket" {

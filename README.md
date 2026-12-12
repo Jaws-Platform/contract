@@ -22,7 +22,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and ownership rules. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.13.0"
+contract_version = "0.14.0"
 project          = "docs"
 
 deployment "publish" {
@@ -57,6 +57,16 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
+
+## Upgrade from 0.13.0
+
+Update both declaration headers to `0.14.0`. In the account registry, add
+`environment = "<label>"` to each account that an application or standalone project binds,
+using the label it already serves, such as `environment = "prod"` for the account mapped as
+`prod`. Leave it off accounts with no environment binding, such as tooling or management.
+After the upgrade, binding an account under a label other than its declared environment,
+or binding an account that declares none, is rejected before any write. Projects need no
+other change. [Account registry](examples/platform/registries/accounts.hcl) · [Rejected bindings](examples/rejected/account-environment.hcl)
 
 ## Upgrade from 0.12.0
 

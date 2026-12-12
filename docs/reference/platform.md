@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.13.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.14.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.13.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.14.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `projects`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -18,6 +18,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 | `account.<label>.icon` | no | [icon](#icon) |  |
 | `account.<label>.tags` | no | [tags](#tags) |  |
 | `account.<label>.aws_account_id` | yes | string, max length `12`, matches `^[0-9]{12}$` | Twelve-digit identifier of an existing AWS account. |
+| `account.<label>.environment` | no | [name](#name) | Environment label this account serves. Every application or project environment binding that names this account must use this label. Omit it for accounts that serve no environment, such as tooling or management; such accounts cannot be bound to an environment. |
 | `account.<label>.access` | no | [access](#access) | Additional workforce grants on this registered member account alone. |
 | `account.<label>.primary_contact` | no | [name](#name) or [primary_contact](#primary_contact) | Complete primary override, by registry label or inline record. |
 | `account.<label>.contacts` | no | one of `inherit`, `unmanaged` or [alternate_overrides](#alternate_overrides) | Alternate overrides by role. Omission and inherit select defaults for verified members. Set inherit to opt the management account into organization defaults. Set unmanaged to preserve all four live records. |
@@ -71,7 +72,7 @@ String labels for catalog search and grouping. These have no effect on infrastru
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
 | `region` | yes | string, matches `^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$`, excludes pattern `[^a-z0-9-]` | AWS region for new regional workloads in every application environment. |
-| `environments` | yes | map from [name](#name) to [name](#name) | Environment labels mapped to registered account aliases. Each physical account serves one environment label across the platform. |
+| `environments` | yes | map from [name](#name) to [name](#name) | Environment labels mapped to registered account aliases. Each account must declare the same environment label, and each physical account serves one environment label across the platform. |
 
 ## organization_scope
 
@@ -248,7 +249,7 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `infrastructure_grants` | no | map from one of `s3-bucket`, `static-site` to [infrastructure_grant](#infrastructure_grant) | Creation rights keyed by built-in kind. A project without a grant for a kind has no creation rights for that kind. |
 | `infrastructure_grants.static-site` | no | [static_site_grant](#static_site_grant) |  |
 | `site` | no | [name](#name) |  |
-| `environments` | no | map from [name](#name) to [name](#name) | Maps environment labels to registered account aliases. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label. |
+| `environments` | no | map from [name](#name) to [name](#name) | Maps environment labels to registered account aliases. Each account must declare the same environment label. Across all enrollments, including unused bindings, each physical AWS account ID can serve only one environment label. |
 | `image_sources` | no | list of [name](#name), distinct items | Image sources permitted for this project. |
 
 ## pipeline
