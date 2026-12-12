@@ -1,4 +1,4 @@
-contract_version = "0.14.0"
+contract_version = "0.15.0"
 
 # Fictional accounts. Each binding must use the environment its account declares.
 account "development" {

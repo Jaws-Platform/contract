@@ -453,3 +453,21 @@ class UpgradeFromV0130(ReleasedFixtures):
                 self.old_project_schema.validate(old)
                 self.assertEqual(dict(old, contract_version=self.version),
                                  read_fixture(EXAMPLES / "projects" / path.name, kinds))
+
+
+class UpgradeFromV0140(ReleasedFixtures):
+    tag = "v0.14.0"
+
+    def test_literal_declarations_change_only_their_version(self):
+        self.old_platform_schema.validate(self.previous_platform)
+        self.assertEqual(dict(self.previous_platform, contract_version=self.version), self.current_platform)
+        self.platform_schema.validate(self.current_platform)
+        self.assertEqual(dict(read_platform(self.previous_examples / "applications"), contract_version=self.version),
+                         read_platform(EXAMPLES / "applications"))
+        for path in sorted((self.previous_examples / "projects").glob("*.hcl")):
+            with self.subTest(project=path.stem):
+                kinds = ["deployment", "job", "resource"]
+                old = read_fixture(path, kinds)
+                self.old_project_schema.validate(old)
+                self.assertEqual(dict(old, contract_version=self.version),
+                                 read_fixture(EXAMPLES / "projects" / path.name, kinds))

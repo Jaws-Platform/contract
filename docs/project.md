@@ -4,7 +4,7 @@ Keep your project declaration alongside the code it describes. Set `project` to 
 
 Account contacts belong to the platform owner. Project HCL cannot set contact records, select defaults or opt an account out of contact management. [Rejected project declaration](../examples/rejected/account-contacts.hcl)
 
-For a platform upgrading from 0.13.0, update your version to 0.14.0 together with the owner. Project declarations need no other change. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0130)
+For a platform upgrading from 0.14.0, update your version to 0.15.0 together with the owner. Project declarations need no other change, and they stay literal: expressions are a platform feature. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0140)
 
 ## Request a private bucket
 
@@ -12,7 +12,7 @@ The reports team needs storage before it has a deployment or job. Its entire dec
 
 <!-- example: projects/reports.hcl -->
 ```hcl
-contract_version = "0.14.0"
+contract_version = "0.15.0"
 project          = "reports"
 
 resource "results" {
@@ -41,7 +41,7 @@ The documentation team supplies the directory inside its build artifact. The pla
 
 <!-- example: projects/docs.hcl -->
 ```hcl
-contract_version = "0.14.0"
+contract_version = "0.15.0"
 project          = "docs"
 
 deployment "publish" {
@@ -58,7 +58,7 @@ The forecast team declares a training job and two deployments. Submitting `train
 
 <!-- example: projects/forecast.hcl -->
 ```hcl
-contract_version = "0.14.0"
+contract_version = "0.15.0"
 project          = "forecast"
 
 job "train" {

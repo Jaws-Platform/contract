@@ -1,0 +1,154 @@
+{
+  "account": {
+    "development": {
+      "aws_account_id": "222222222222",
+      "environment": "dev"
+    },
+    "production": {
+      "aws_account_id": "333333333333",
+      "description": "Production workloads behind release approval",
+      "environment": "prod"
+    },
+    "tooling": {
+      "aws_account_id": "111111111111",
+      "contacts": "unmanaged"
+    }
+  },
+  "contract_version": "0.15.0",
+  "infrastructure": {
+    "private-bucket": {
+      "kind": "s3-bucket",
+      "on_removal": "retain",
+      "visibility": "private"
+    }
+  },
+  "pipeline": {
+    "api-release": {
+      "project_inputs": [
+        "acceptance_test"
+      ],
+      "stages": [
+        {
+          "after_deploy": [
+            {
+              "test": "project.acceptance_test"
+            },
+            {
+              "healthy_for": "15m"
+            }
+          ],
+          "target": "dev"
+        },
+        {
+          "before_deploy": [
+            {
+              "approval": "release-owner"
+            }
+          ],
+          "target": "prod"
+        }
+      ],
+      "workload": "container-service"
+    },
+    "public-site": {
+      "project_inputs": [
+        "directory"
+      ],
+      "workload": "site-publish"
+    },
+    "staff-site": {
+      "project_inputs": [
+        "directory"
+      ],
+      "workload": "private-site"
+    }
+  },
+  "project": {
+    "docs": {
+      "deployments": {
+        "publish": {
+          "pipeline": "public-site"
+        }
+      },
+      "repository": "https://github.com/example-org/product-docs",
+      "site": "product-docs"
+    },
+    "forecast": {
+      "deployments": {
+        "release": {
+          "pipeline": "api-release",
+          "service": "forecast-api"
+        }
+      },
+      "environments": {
+        "dev": "development",
+        "prod": "production"
+      },
+      "image_sources": [
+        "forecast-images"
+      ],
+      "repository": "https://github.com/example-org/forecast-service"
+    },
+    "handbook": {
+      "deployments": {
+        "publish": {
+          "pipeline": "staff-site"
+        }
+      },
+      "repository": "https://github.com/example-org/staff-handbook",
+      "site": "staff-handbook"
+    },
+    "reports": {
+      "environments": {
+        "dev": "development",
+        "prod": "production"
+      },
+      "infrastructure_grants": {
+        "s3-bucket": {
+          "allowed_names": [
+            "results",
+            "archive"
+          ],
+          "approval_required_in": [
+            "prod"
+          ],
+          "environments": [
+            "dev",
+            "prod"
+          ],
+          "infrastructure": [
+            "private-bucket"
+          ],
+          "max_per_project": 2
+        }
+      },
+      "repository": "https://github.com/example-org/reports"
+    }
+  },
+  "registries": [
+    "accounts",
+    "pipelines",
+    "sites",
+    "infrastructure",
+    "projects"
+  ],
+  "site": {
+    "product-docs": {
+      "owned_files": [
+        "index.html",
+        "assets/site.css"
+      ],
+      "url": "https://docs.example.com/"
+    },
+    "staff-handbook": {
+      "audience": [
+        "staff"
+      ],
+      "owned_files": [
+        "index.html"
+      ],
+      "url": "https://handbook.example.com/"
+    }
+  },
+  "tooling_account": "tooling"
+}

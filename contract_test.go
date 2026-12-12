@@ -17,7 +17,7 @@ func TestSchemas(t *testing.T) {
 }
 
 func TestSchemaVersions(t *testing.T) {
-	for _, version := range []string{"0.11.0", "0.12.0", "0.13.0", "0.14.0"} {
+	for _, version := range []string{"0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0"} {
 		fsys, err := contract.SchemasFor(version)
 		if err != nil {
 			t.Fatal(err)
@@ -45,7 +45,9 @@ func TestExamples(t *testing.T) {
 		"platform/registries/infrastructure.hcl", "projects/docs.hcl", "projects/reports.hcl", "projects/cost-reports.hcl",
 		"rejected/retarget.hcl", "rejected/bucket-absent-grant.hcl", "rejected/bucket-environment.hcl",
 		"rejected/bucket-name.hcl", "rejected/bucket-versioning.hcl", "rejected/stage-account-alias.hcl",
-		"rejected/service-pipeline.hcl", "rejected/service-retarget.hcl"); err != nil {
+		"rejected/service-pipeline.hcl", "rejected/service-retarget.hcl",
+		"expressions/platform.hcl", "expressions/expected.json", "expressions/registries/projects.hcl",
+		"expressions/rejected/errors.json", "expressions/rejected/local-cycle.hcl"); err != nil {
 		t.Fatal(err)
 	}
 }

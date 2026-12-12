@@ -22,7 +22,7 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and ownership rules. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.14.0"
+contract_version = "0.15.0"
 project          = "docs"
 
 deployment "publish" {
@@ -57,6 +57,13 @@ A `deployment` updates an enrolled target. A `job` runs a bounded task and can p
 | --- | --- |
 | `deployment` | `site-publish`, `private-site`, `container-service`, `databricks-workspace` |
 | `job` | `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training` |
+
+## Upgrade from 0.14.0
+
+Update both declaration headers to `0.15.0`. No other change is required, and a platform
+written with literal values keeps the same normalized declaration. From this version the
+platform entry file and its registry files may also define `locals` and use HCL
+expressions. Project declarations stay literal. [Expressions](docs/platform.md#share-values-with-locals-and-expressions) · [Expression fixtures](examples/expressions)
 
 ## Upgrade from 0.13.0
 
@@ -144,7 +151,7 @@ Owners upgrading from 0.4.0 should also review the [0.5.0 migration](https://git
 
 ## Implementing the contract
 
-The two JSON Schemas describe normalized HCL. A one-label block becomes a map entry keyed by its label. Field names and identifiers are case-sensitive. Declarations use literal strings, integers, booleans, lists and objects. Readers reject duplicate definitions, unsupported versions, interpolations and computed expressions. [Platform schema](schema/platform.schema.json) · [Project schema](schema/project.schema.json)
+The two JSON Schemas describe normalized HCL. A one-label block becomes a map entry keyed by its label. Field names and identifiers are case-sensitive. Declarations normalize to strings, integers, booleans, lists and objects. Readers reject duplicate definitions and unsupported versions. Project declarations, `contract_version` and `registries` accept literal values only. From 0.15.0 a platform reader evaluates the [supported expressions](docs/platform.md#share-values-with-locals-and-expressions) before it applies the schema, and must produce [the expected normalized declaration](examples/expressions/expected.json) from [the expression fixtures](examples/expressions) and deny each [rejected file](examples/expressions/rejected/errors.json). [Platform schema](schema/platform.schema.json) · [Project schema](schema/project.schema.json)
 
 Go consumers pin the released `github.com/Jaws-Platform/contract` module that matches their supported interface. The module embeds the two schema files at build time. Read either one by filename from `contract.Schemas()`.
 

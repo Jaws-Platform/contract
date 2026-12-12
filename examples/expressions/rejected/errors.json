@@ -1,0 +1,42 @@
+{
+  "computed-version.hcl": {
+    "declaration": "platform",
+    "error": "contract_version: expected a literal value"
+  },
+  "duplicate-local.hcl": {
+    "declaration": "platform",
+    "error": "local.tooling: duplicate local value"
+  },
+  "earlier-version.hcl": {
+    "declaration": "platform",
+    "error": "locals: expressions require contract 0.15.0"
+  },
+  "fraction.hcl": {
+    "declaration": "platform",
+    "error": "expected a whole number"
+  },
+  "function-call.hcl": {
+    "declaration": "platform",
+    "error": "functions are not supported"
+  },
+  "local-cycle.hcl": {
+    "declaration": "platform",
+    "error": "local.a -> local.b -> local.a"
+  },
+  "null-element.hcl": {
+    "declaration": "platform",
+    "error": "owned_files.1: null is only allowed as an attribute or object field value"
+  },
+  "other-reference.hcl": {
+    "declaration": "platform",
+    "error": "only local values can be referenced"
+  },
+  "project-locals.hcl": {
+    "declaration": "project",
+    "error": "locals: project declarations accept only literal values"
+  },
+  "unknown-local.hcl": {
+    "declaration": "platform",
+    "error": "local.missing is not defined"
+  }
+}
