@@ -10,11 +10,161 @@ Bind each workload account to the one environment it serves with `environment`, 
 
 <!-- example: platform/platform.hcl -->
 ```hcl
-contract_version = "0.14.0"
+contract_version = "0.15.0"
 tooling_account  = "tooling"
 registries       = ["accounts", "organizations", "identities", "contacts", "pipelines", "profiles", "sites", "infrastructure", "projects"]
 ```
 <!-- end example -->
+
+## Share values with locals and expressions
+
+From 0.15.0 the platform entry file and its registry files may compute values. Define shared values in `locals` blocks and reference them as `local.<name>`. All `locals` blocks in `platform.hcl` and the loaded registry files share one namespace, so a registry can use a value defined in the entry file or in another registry. Defining a name twice is an error. [Entry file](../examples/expressions/platform.hcl) · [Expected normalized declaration](../examples/expressions/expected.json)
+
+<!-- example: expressions/platform.hcl -->
+```hcl
+contract_version = "0.15.0"
+tooling_account  = local.tooling
+registries       = ["accounts", "pipelines", "sites", "infrastructure", "projects"]
+
+# Locals share one namespace across platform.hcl and every registry file.
+locals {
+  tooling = "tooling"
+  org     = "example-org"
+  domain  = "example.com"
+}
+```
+<!-- end example -->
+
+Attribute values may use the following. [Rejected files and their denials](../examples/expressions/rejected/errors.json)
+
+| Syntax | Example |
+| --- | --- |
+| Local values | `local.stages`, `local.account_ids.development`, `local.site_files[0].path` |
+| Interpolation and template directives | `"https://docs.${local.domain}/"`, `"%{if local.strict}strict%{endif}"`, heredocs |
+| `for` expressions with an optional `if` | `[for a in local.audiences : a.name if a.internal]` |
+| Conditionals and operators | `target == "prod" ? [...] : null`, `5 * 3`, `==`, `&&`, `!` |
+| Splat and indexing | `local.site_files[*].path`, `local.account_ids["production"]` |
+| `dynamic` blocks | One labeled block per element of a list, set, map or object |
+
+A `dynamic` block generates labeled blocks from data. Its label names the block type to generate. `for_each` supplies the elements, `labels` gives the one label for each generated block and `content` is its body. Inside `labels` and `content`, an iterator named after the block type has a `key` and a `value`. Set `iterator = <name>` to rename it, which a nested `dynamic` block needs when it generates the same block type. Maps and objects generate in key order and lists in index order. A generated block is checked exactly like a written one, including duplicate labels. The account registry generates its workload accounts and their access grants. [Account registry](../examples/expressions/registries/accounts.hcl)
+
+<!-- example: expressions/registries/accounts.hcl -->
+```hcl
+# Fictional account IDs for this example.
+locals {
+  account_ids = {
+    tooling     = "111111111111"
+    development = "222222222222"
+    production  = "333333333333"
+  }
+  strict_production = true
+
+  # One entry per workload account. The dynamic block below turns each into an account block.
+  workload_accounts = {
+    development = { environment = "dev", access = {} }
+    production  = { environment = "prod", access = { read_only = ["reviewer@example.org"] } }
+  }
+}
+
+account "tooling" {
+  aws_account_id = local.account_ids[local.tooling]
+  contacts       = "unmanaged"
+}
+
+# The iterator is named after the block type. It has a key and a value for each element.
+dynamic "account" {
+  for_each = local.workload_accounts
+  labels   = [account.key]
+
+  content {
+    aws_account_id = local.account_ids[account.key]
+    environment    = account.value.environment
+    description    = account.key == "production" ? "Production workloads%{if local.strict_production} behind release approval%{endif}" : null
+
+    # A nested dynamic block names its own iterator to keep the outer one readable.
+    dynamic "access" {
+      for_each = account.value.access
+      iterator = grant
+      labels   = [grant.key]
+
+      content {
+        users = grant.value
+      }
+    }
+  }
+}
+```
+<!-- end example -->
+
+The site registry filters and projects its values from locals. [Site registry](../examples/expressions/registries/sites.hcl)
+
+<!-- example: expressions/registries/sites.hcl -->
+```hcl
+locals {
+  audiences = [
+    { name = "staff", internal = true },
+    { name = "contractors", internal = false },
+  ]
+  site_files = [
+    { path = "index.html" },
+    { path = "assets/site.css" },
+  ]
+}
+
+site "product-docs" {
+  url         = "https://docs.${local.domain}/"
+  owned_files = local.site_files[*].path
+}
+
+site "staff-handbook" {
+  url         = "https://handbook.${local.domain}/"
+  audience    = [for a in local.audiences : a.name if a.internal]
+  owned_files = [local.site_files[0].path]
+}
+```
+<!-- end example -->
+
+The pipeline registry builds its stages with a `for` expression and a conditional. [Pipeline registry](../examples/expressions/registries/pipelines.hcl)
+
+<!-- example: expressions/registries/pipelines.hcl -->
+```hcl
+locals {
+  site_inputs     = ["directory"]
+  release_targets = ["dev", "prod"]
+  soak_minutes    = 5 * 3
+}
+
+pipeline "public-site" {
+  workload       = "site-publish"
+  project_inputs = local.site_inputs
+}
+
+pipeline "staff-site" {
+  workload       = "private-site"
+  project_inputs = local.site_inputs
+}
+
+# A null value leaves the field out, so dev has no approval and prod has no soak.
+pipeline "api-release" {
+  workload       = "container-service"
+  project_inputs = ["acceptance_test"]
+  stages = [for target in local.release_targets : {
+    target        = target
+    before_deploy = target == "prod" ? [{ approval = "release-owner" }] : null
+    after_deploy  = target == "dev" ? [{ test = "project.acceptance_test" }, { healthy_for = "${local.soak_minutes}m" }] : null
+  }]
+}
+```
+<!-- end example -->
+
+The reader evaluates every expression first and then applies the schema and the cross-registry checks to the result, exactly as for literal values. These rules keep the result reviewable:
+
+- A `null` attribute or object field is left out, so a conditional can omit an optional field. A `null` list element is rejected.
+- Numbers must evaluate to whole numbers.
+- Function calls are rejected. There are no variables, modules or references to other blocks, so the result depends only on the reviewed files.
+- A local may reference other locals in any order. A cycle or an undefined name is rejected before any value is used.
+- Written block labels, `contract_version` and `registries` stay literal. Only `labels` in a `dynamic` block computes a label. Project declarations stay literal.
+- A refactor that evaluates to the same values is the same declaration. Compare the normalized output before and after to review one.
 
 ## Group projects into applications
 
