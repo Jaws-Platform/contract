@@ -9,7 +9,7 @@
 The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage and managed public hosting. The platform owner can declare workforce access, native directory group rosters and desired AWS account contacts. Account contact preview and apply require a supporting owner-operated executor.
 
 
-For 0.16.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. See the [application migration guide](docs/platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
+For 0.16.0 and 0.17.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. 0.17.0 adds [image repositories and the `publish-image` workload](docs/platform.md#offer-image-repositories-and-publishing). See the [application migration guide](docs/platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
 
 ## Documentation
 
@@ -25,7 +25,7 @@ For 0.16.0, keep the assigned project ID and literal inputs. Update the header w
 A documentation team submits the directory containing its built site. The platform owner chooses the repository, site URL and ownership rules. The project's entire declaration fits in one file.
 
 ```hcl
-contract_version = "0.16.0"
+contract_version = "0.17.0"
 project          = "docs"
 
 deployment "publish" {
