@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.15.0](https://github.com/Jaws-Platform/contract/compare/v0.14.0...v0.15.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** allow locals and expressions in platform declarations ([#34](https://github.com/Jaws-Platform/contract/issues/34))
+
+### Features
+
+* **schema:** allow locals and expressions in platform declarations ([#34](https://github.com/Jaws-Platform/contract/issues/34)) ([5b33213](https://github.com/Jaws-Platform/contract/commit/5b33213359a65c87ec7d8ac2562aaa2b138f209c))
+
 ## [0.14.0](https://github.com/Jaws-Platform/contract/compare/v0.13.0...v0.14.0) (2026-12-12)
 
 
