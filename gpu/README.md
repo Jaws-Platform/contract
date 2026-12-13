@@ -38,3 +38,9 @@ The [local journal](local/journal.go) requires a private directory with atomic h
 [Dispatch decisions](dispatch.go) use a separate signature domain under the installation root. The protected journal is private to one installation. A new project starts closed. An affirmative decision binds the project, repository, workload account, region, environment, bucket and job names. It confers no job approval, recovery review or spend grant.
 
 Record a signed negative decision before rollback. The cutoff is monotonic for that project in this journal. Repeated identical decisions are safe. Replaying a previous activation after closure fails. A project change cannot bypass the closure under the same name. Keep the original journal, approvals and job receipts available for reconciliation. There is no reactivation procedure in this candidate.
+
+## Enrollment and reuse checks
+
+Each principal has its own signing key when one is configured. The installation root, spend issuer and restore verifier must all use distinct keys outside that directory. A Worker identity cannot also be human. A single human can still receive multiple explicit permissions. [Enrollment tests](enrollment_test.go) cover unsafe aliases, changes of target and ambiguous numeric inputs.
+
+Restore evidence binds the same project, repository, account, region, environment, job names, bucket and scratch prefix as its qualification, along with the trainer, issuer and test profile. Moving evidence to another target cannot carry a pass. A fresh experiment or price alone leaves the pass valid. The effective experiment numbers must round trip through the decimal representation of a float64 without changing their value. For example, 0.50 and 5e-1 are equivalent, while 128.00000000000001 cannot silently become the integer 128.

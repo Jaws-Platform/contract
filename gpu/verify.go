@@ -13,7 +13,9 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -59,7 +61,13 @@ func Decode(b []byte, out any) error {
 						return e
 					}
 					key, ok := k.(string)
-					key = strings.ToLower(key)
+					// Match encoding/json's Unicode fold, including long s.
+					key = strings.Map(func(r rune) rune {
+						for next := unicode.SimpleFold(r); next > r; next = unicode.SimpleFold(r) {
+							r = next
+						}
+						return r
+					}, key)
 					if !ok || seen[key] {
 						return errors.New("duplicate key")
 					}
@@ -93,10 +101,33 @@ func valid(key []byte, domain string, v any, sig []byte) bool {
 }
 
 func (e Enrollment) Verify(root []byte) error {
-	if !valid(root, "enrollment", e.Policy, e.Signature) {
+	if !valid(root, "enrollment", e.Policy, e.Signature) || !e.Policy.separateKeys(root) {
 		return errors.New("untrusted_enrollment")
 	}
 	return nil
+}
+
+// A domain separator does not prevent someone holding a reused private key
+// from signing in another role. One principal can still have several grants.
+// Unsigned enrollment compilation checks the directory before a root is known.
+func (p Policy) separateKeys(root []byte) bool {
+	seen := map[string]bool{string(root): true}
+	add := func(key []byte) bool {
+		if len(key) != ed25519.PublicKeySize || seen[string(key)] {
+			return false
+		}
+		seen[string(key)] = true
+		return true
+	}
+	if !add(p.SpendKey) || !add(p.ProofKey) {
+		return false
+	}
+	for _, person := range p.People {
+		if person.Worker && person.Human || len(person.Key) != 0 && !add(person.Key) {
+			return false
+		}
+	}
+	return true
 }
 
 func (p Policy) Allows(a Access, id string) bool {
@@ -118,10 +149,10 @@ func (p Policy) Allows(a Access, id string) bool {
 func (p Policy) Scope() string {
 	b := p.Binding
 	return Hash(struct {
-		Project, Train, Qualify, Issuer string
-		Trainer                         Trainer
-		Assigned                        Profile
-	}{b.Project, b.Train, b.Qualify, b.Issuer, b.Trainer, p.TestProfile})
+		Target, Scratch, Issuer string
+		Trainer                 Trainer
+		Assigned                Profile
+	}{b.DispatchTarget(), b.Scratch, b.Issuer, b.Trainer, p.TestProfile})
 }
 
 func (p Policy) VerifyPass(v *Pass, now int64) error {
@@ -175,6 +206,44 @@ func (s Schema) check(values map[string]float64) bool {
 	return true
 }
 
+// Compare decimal values before accepting float64 normalization. For
+// example, 128.00000000000001 must not enter an integer-only experiment
+// as 128. Keep equivalent spellings such as 0.50 and 5e-1 interchangeable.
+// Inputs here are JSON numbers already checked by Decode.
+func decimal(s string) (string, int64, bool) {
+	var power int64
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		var err error
+		power, err = strconv.ParseInt(s[i+1:], 10, 32)
+		if err != nil {
+			return "", 0, false
+		}
+		s = s[:i]
+	}
+	// The parser preserves the sign. Only the magnitude can lose precision.
+	s = strings.TrimPrefix(s, "-")
+	if a, b, ok := strings.Cut(s, "."); ok {
+		power -= int64(len(b))
+		s = a + b
+	}
+	s = strings.TrimLeft(s, "0")
+	if s == "" {
+		return "0", 0, true
+	}
+	sig := strings.TrimRight(s, "0")
+	return sig, power + int64(len(s)-len(sig)), true
+}
+
+func exactNumber(raw json.RawMessage) (float64, bool) {
+	var f float64
+	if string(raw) == "null" || json.Unmarshal(raw, &f) != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+		return 0, false
+	}
+	before, a, ok := decimal(string(raw))
+	after, b, _ := decimal(strconv.FormatFloat(f, 'g', -1, 64))
+	return f, ok && before == after && a == b
+}
+
 func resolve(n *int64, max, low int64) (int64, error) {
 	if n == nil {
 		n = &max
@@ -214,6 +283,9 @@ func (p Policy) Resolve(s Selection, proof *Pass, now int64) (Plan, error) {
 	b := p.Binding
 	t := b.Trainer
 	var v Plan
+	if !p.separateKeys(nil) {
+		return v, errors.New("invalid_gpu_authority")
+	}
 	if !Label.MatchString(b.Project) || !Label.MatchString(b.Qualify) || !Label.MatchString(b.Train) || b.Train == b.Qualify ||
 		b.Issuer == "" || b.Repository == "" || b.Region == "" || !account.MatchString(b.AccountID) || !commit.MatchString(b.Commit) ||
 		!digest.MatchString("sha256:"+b.Policy) || !digest.MatchString("sha256:"+b.ProjectRevision) || b.Window <= 0 ||
@@ -275,9 +347,8 @@ func (p Policy) Resolve(s Selection, proof *Pass, now int64) (Plan, error) {
 		}
 		v.Config = map[string]float64{}
 		for k, n := range raw {
-			var f float64
-			e := json.Unmarshal(n, &f)
-			if string(n) == "null" || e != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+			f, ok := exactNumber(n)
+			if !ok {
 				return v, errors.New("invalid_number")
 			}
 			v.Config[k] = f

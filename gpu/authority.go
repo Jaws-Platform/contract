@@ -1,6 +1,7 @@
 package gpu
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"reflect"
@@ -23,7 +24,7 @@ func (p Policy) VerifyGrant(s Submission, g Grant, accepted, now int64) error {
 	}
 	sig = g.Signature
 	g.Signature = nil
-	if g.Until <= now || g.Amount < s.Plan.Exposure || g.Amount > s.Plan.Price.Allowance || !valid(p.SpendKey, "spend", g, sig) {
+	if bytes.Equal(p.People[d.Actor].Key, p.SpendKey) || g.Until <= now || g.Amount < s.Plan.Exposure || g.Amount > s.Plan.Price.Allowance || !valid(p.SpendKey, "spend", g, sig) {
 		return errors.New("spend_denied")
 	}
 	return nil
