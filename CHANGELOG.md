@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.19.0](https://github.com/Jaws-Platform/contract/compare/v0.18.0...v0.19.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** replace project smoke and acceptance scripts with one image check ([#46](https://github.com/Jaws-Platform/contract/issues/46))
+
+### Features
+
+* **schema:** replace project smoke and acceptance scripts with one image check ([#46](https://github.com/Jaws-Platform/contract/issues/46)) ([b37fcb1](https://github.com/Jaws-Platform/contract/commit/b37fcb1c77f5bd122d0fbdaf62d1d58e3486f382))
+
 ## [0.18.0](https://github.com/Jaws-Platform/contract/compare/v0.17.1...v0.18.0) (2026-12-13)
 
 
