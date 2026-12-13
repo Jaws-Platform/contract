@@ -1,5 +1,7 @@
 # Platform guide
 
+Keep the [owner entry](../templates/owner/.jaws/platform.hcl) at `.jaws/platform.hcl` in the protected owner repository. Load only named sibling registries under `.jaws/registries/`. [Layout and migration](../templates/README.md)
+
 ## Upgrade from 0.16.0
 
 Update both declaration headers to 0.17.0 together. Nothing else changes. The release adds the [image repository offering and the `publish-image` workload](#offer-image-repositories-and-publishing).
@@ -414,7 +416,7 @@ Resolve names to stable IDs and compare declared membership, verified placement 
 
 ## Manage AWS account contacts
 
-Add `"contacts"` to `registries` to load the protected platform’s `registries/contacts.hcl`. Keep named `primary_contact` and `alternate_contact` blocks together in that file. The primary record contains the full name, phone and mailing address. Each alternate record contains the name, title, email and phone. A primary contact is separate from the root sign-in email. Use the matching record kind whenever you refer to a label. A missing or wrong-kind label blocks the configuration. [Contact registry](../examples/platform/registries/contacts.hcl) · [Primary fields](https://docs.aws.amazon.com/accounts/latest/APIReference/API_ContactInformation.html) · [Alternate fields](https://docs.aws.amazon.com/accounts/latest/APIReference/API_PutAlternateContact.html)
+Add `"contacts"` to `registries` to load the protected platform’s `.jaws/registries/contacts.hcl`. Keep named `primary_contact` and `alternate_contact` blocks together in that file. The primary record contains the full name, phone and mailing address. Each alternate record contains the name, title, email and phone. A primary contact is separate from the root sign-in email. Use the matching record kind whenever you refer to a label. A missing or wrong-kind label blocks the configuration. [Contact registry](../examples/platform/registries/contacts.hcl) · [Primary fields](https://docs.aws.amazon.com/accounts/latest/APIReference/API_ContactInformation.html) · [Alternate fields](https://docs.aws.amazon.com/accounts/latest/APIReference/API_PutAlternateContact.html)
 
 An organization or OU selects named defaults with `primary_contact = "head-office"` and `contacts = { billing = "finance" }`. A registered member inherits each role independently from the nearest declaring OU in its verified ancestry, then the organization. The member can omit `contacts` or set `contacts = "inherit"`. Its `contacts` map can override any alternate role while retaining inheritance for the remaining roles. Its separate `primary_contact` field overrides primary. Each override selects a complete named record or supplies a complete inline record. Removing an override reveals the applicable default. Empty selections with no applicable record leave that role unmanaged. [Organization and nested OU defaults](../examples/platform/registries/organizations.hcl)
 

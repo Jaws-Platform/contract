@@ -51,6 +51,20 @@ class ImageRepositories(unittest.TestCase):
         self.project.validate(self.request)
         self.assertIsNone(publish_denial(self.hub, self.request))
 
+    def test_repository_templates(self):
+        templates = EXAMPLES.parent / "templates"
+        owner = templates / "owner" / ".jaws"
+        gateway = templates / "gateway" / ".jaws"
+        self.assertEqual({p.name for p in gateway.glob("*.hcl")}, {"project.hcl"})
+        self.assertEqual({p.name for p in owner.glob("*.hcl")}, {"platform.hcl"})
+        self.assertEqual({p.stem for p in (owner / "registries").glob("*.hcl")},
+                         set(self.hub["registries"]))
+        policy = resolve_references(read_platform(owner))
+        request = read_fixture(gateway / "project.hcl", ["resource", "job"])
+        self.assertEqual(policy, self.hub)
+        self.assertEqual(request, self.request)
+        self.assertIsNone(publish_denial(policy, request))
+
     def test_offering_shape(self):
         offering = self.hub["infrastructure"]["public-image"]
         for changes in ({"visibility": "internal"}, {"versioning": True}, {"origin": {"uses": "private-image"}},
