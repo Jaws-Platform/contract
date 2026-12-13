@@ -93,6 +93,7 @@ type Enrollment struct {
 }
 
 type Pass struct {
+	ProviderA, ProviderB                                string
 	Operation, Scope, HostA, HostB, Reference, Restored string
 	Evidence                                            Object
 	Checkpoint                                          Object
@@ -154,6 +155,7 @@ type Approval struct {
 }
 
 type Receipt struct {
+	QueuePosition, SlotLimit       int
 	ID, Submitter, Request, Digest string
 	Accepted, Deadline, Order      int64
 	Plan                           Plan
@@ -224,6 +226,9 @@ type Confirm struct {
 }
 
 type Report struct {
+	LossHost                                  string
+	LossAt                                    int64
+	Contradictory, WriterFenced, NeverStarted bool
 	Confirm
 	Ordinal                                             int
 	Provider, State, Host, Reference, Failure, Restored string
@@ -236,6 +241,10 @@ type Report struct {
 }
 
 type Status struct {
+	Review                                                                                 *Review
+	AttemptsLeft                                                                           int64
+	NextCheck                                                                              int64
+	Cleanup                                                                                string
 	Receipt                                                                                Receipt
 	Version, Order, Used, Reserved, Remaining, Progress, Observed, Provisional, ActiveCost int64
 	State, Reason, Provider, CancelledBy, Reviewer                                         string

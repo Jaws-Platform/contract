@@ -36,7 +36,7 @@ func Hash(v any) string   { return Sum(Bytes(v)) }
 
 // Decode rejects duplicate keys (also case aliases), trailing input and unknown fields.
 func Decode(b []byte, out any) error {
-	if !utf8.Valid(b) || len(b) > 8<<20 {
+	if bytes.Equal(bytes.TrimSpace(b), []byte("null")) || !utf8.Valid(b) || len(b) > 8<<20 {
 		return errors.New("invalid record size or encoding")
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
@@ -131,7 +131,7 @@ func (p Policy) VerifyPass(v *Pass, now int64) error {
 	x := *v
 	x.Signature = nil
 	if !valid(p.ProofKey, "restore", x, v.Signature) || p.Revoked[x.Operation] || !Label.MatchString(x.Operation) || x.Scope != p.Scope() ||
-		!x.Passed || !x.Negative || x.HostA == "" || x.HostB == "" || x.HostA == x.HostB || !digest.MatchString(x.Reference) || x.Reference != x.Restored ||
+		x.ProviderA == "" || x.ProviderB == "" || x.ProviderA == x.ProviderB || !x.Passed || !x.Negative || x.HostA == "" || x.HostB == "" || x.HostA == x.HostB || !digest.MatchString(x.Reference) || x.Reference != x.Restored ||
 		!x.Evidence.Valid(p.Binding.Scratch+"/"+x.Operation+"/2/") || x.Evidence.Role != "evidence" ||
 		x.Next != p.Binding.Trainer.Next || x.Completed <= 0 || x.Completed > now || !x.Checkpoint.Valid(p.Binding.Scratch+"/"+x.Operation+"/1/") {
 		return errors.New("invalid_restore_proof")
@@ -196,7 +196,7 @@ func (p Policy) profile(name string, qualify bool) (Profile, error) {
 		!definition.MatchString(a.Definition) || len(a.Environments) == 0 || a.NativeAttempts != 1 || a.GPUs != 1 || a.CPU <= 0 ||
 		a.MemoryMiB <= 0 || a.DiskGiB <= 0 ||
 		a.Wall <= 0 || a.Wall > 1<<30 || a.Compute <= 0 || a.Compute > 1<<30 || (a.Market != "on-demand" && a.Market != "spot") ||
-		a.Market == "on-demand" && a.Retries != nil ||
+		(qualify || a.Market == "on-demand") && a.Retries != nil ||
 		a.Market == "spot" && !qualify && (a.Retries == nil || *a.Retries < 0 || *a.Retries > 1<<30) {
 		return a, errors.New("invalid_profile")
 	}
@@ -288,7 +288,7 @@ func (p Policy) Resolve(s Selection, proof *Pass, now int64) (Plan, error) {
 		v.FileHash = Sum(s.Raw)
 		v.EffectiveHash = Hash(v.Config)
 		d := p.Dataset
-		if d.ID == "" || s.Snapshot != d.ID || d.Split != "train" || d.Rows <= 0 || d.Producer == "" ||
+		if d.ID == "" || s.Snapshot != d.ID || d.Split != "train" || d.Rows <= 0 || d.Producer == "" || p.Manifest.Role != "data-manifest" ||
 			!digest.MatchString(d.Audit) || !p.Manifest.Valid(d.Dataset+"/") || p.Manifest.SHA256 != Hash(d) ||
 			p.Manifest.Bytes != int64(len(Bytes(d))) || Inventory(d.Members, t.Inputs, d.Dataset+"/") != nil {
 			return v, errors.New("invalid_snapshot")

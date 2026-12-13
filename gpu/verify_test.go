@@ -64,3 +64,28 @@ func TestInventoryRequiresExactScopeAndRoles(t *testing.T) {
 		}
 	}
 }
+
+func TestCapacityEvidenceIsConjunctive(t *testing.T) {
+	for _, pair := range []struct{ market, reason string }{{"spot", "spot_reclaimed"}, {"on-demand", "host_lost"}} {
+		p := Plan{Profile: Profile{Market: pair.market}}
+		m := Report{State: "failed", Host: "a", LossHost: "a", Started: 10, LossAt: 15, Stopped: 20, Failure: pair.reason, WriterFenced: true, Drained: true}
+		if !m.CapacityFailure(p) {
+			t.Fatal("eligible failure denied")
+		}
+		for _, alter := range []func(*Report){
+			func(x *Report) { x.Contradictory = true }, func(x *Report) { x.WriterFenced = false }, func(x *Report) { x.LossHost = "b" },
+			func(x *Report) { x.LossAt = 9 }, func(x *Report) { x.LossAt = 21 }, func(x *Report) { x.Drained = false },
+			func(x *Report) { x.State = "running" }, func(x *Report) { x.Failure = "warning" },
+		} {
+			x := m
+			alter(&x)
+			if x.CapacityFailure(p) {
+				t.Fatalf("accepted %+v", x)
+			}
+		}
+		p.Kind = "restore-qualification"
+		if m.CapacityFailure(p) {
+			t.Fatal("qualification accepted for replacement")
+		}
+	}
+}
