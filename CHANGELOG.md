@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1](https://github.com/Jaws-Platform/contract/compare/v0.17.0...v0.17.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **examples:** show the repository layout for owner and project declarations ([#43](https://github.com/Jaws-Platform/contract/issues/43)) ([ad678d1](https://github.com/Jaws-Platform/contract/commit/ad678d1d6fb01a4d3741f4723c03258793222cdb))
+
 ## [0.17.0](https://github.com/Jaws-Platform/contract/compare/v0.16.0...v0.17.0) (2026-12-12)
 
 
