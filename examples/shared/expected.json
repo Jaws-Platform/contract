@@ -50,7 +50,7 @@
         "account_alias": "shared-development",
         "after_deploy": [
           {
-            "test": "project.acceptance_test"
+            "test": "image.check"
           }
         ]
       },
@@ -70,7 +70,7 @@
         "account_alias": "shared-development",
         "after_deploy": [
           {
-            "test": "project.acceptance_test"
+            "test": "image.check"
           }
         ]
       }

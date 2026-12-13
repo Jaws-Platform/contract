@@ -2,9 +2,18 @@
 
 Keep the [owner entry](../templates/owner/.jaws/platform.hcl) at `.jaws/platform.hcl` in the protected owner repository. Load only named sibling registries under `.jaws/registries/`. [Layout and migration](../templates/README.md)
 
+## Upgrade from 0.18.0
+
+Update both declaration headers to 0.19.0 together. Only `container-service` pipelines and their projects change. Other declarations need the header alone.
+
+0.19.0 removes the `smoke_test` and `acceptance_test` inputs and the `project.acceptance_test` gate. The [check that the image names](image-check.md) replaces all three.
+
+1. In the project, label the image with its check and remove both inputs. An `acceptance_test` had no released component that ran it, so move any owner tooling off that script first.
+2. In the platform, remove both names from `project_inputs`. Put `test = "image.check"` in `after_deploy` of the first stage and remove every other `test` gate.
+
 ## Upgrade from 0.17.0
 
-Update both declaration headers to 0.18.0 together. Nothing else changes. A `container-service` pipeline may now also delegate `dockerfile` and `smoke_test`, so a project can hand its image build and offline check to the platform's release workflow. See [Delegate the image build](#delegate-the-image-build).
+Update both declaration headers to 0.18.0 together. Nothing else changes. A `container-service` pipeline may delegate `dockerfile`, so a project can hand its image build to the platform's release workflow. See [Delegate the image build](#delegate-the-image-build).
 
 ## Upgrade from 0.16.0
 
@@ -216,6 +225,8 @@ pipeline "api-release" {
 ```
 <!-- end example -->
 
+This example uses Contract 0.15.0. From 0.19.0 a service pipeline has no `acceptance_test` input, and its gate is [`image.check`](image-check.md).
+
 The reader evaluates every expression first and then applies the schema and the cross-registry checks to the result, exactly as for literal values. These rules keep the result reviewable:
 
 - A `null` attribute or object field is left out, so a conditional can omit an optional field. A `null` list element is rejected.
@@ -227,26 +238,29 @@ The reader evaluates every expression first and then applies the schema and the 
 
 ## Delegate the image build
 
-A `container-service` pipeline can delegate three project inputs. Delegate `dockerfile` and `smoke_test` when the platform's release workflow should build and check the image, so the project keeps only a Dockerfile and its tests. [Shared example](../examples/shared/registries/pipelines.hcl)
-
-| Input | Project supplies | Platform behavior |
-| --- | --- | --- |
-| `dockerfile` | Repository-relative Dockerfile path | Builds one linux/amd64 OCI image from the Dockerfile's directory. |
-| `smoke_test` | Repository-relative executable | Runs it offline against that exact image before publication. A failure stops the release. |
-| `acceptance_test` | Repository-relative test | Runs it for each `test = "project.acceptance_test"` gate. |
+Delegate `dockerfile` when the platform's release workflow should build and check the image. The project then keeps a Dockerfile, and the image names its own check. [Shared example](../examples/shared/registries/pipelines.hcl) · [Image checks](image-check.md)
 
 ```hcl
 pipeline "service-release" {
   workload       = "container-service"
-  project_inputs = ["dockerfile", "smoke_test", "acceptance_test"]
+  project_inputs = ["dockerfile"]
   stages = [
-    { target = "dev", after_deploy = [{ test = "project.acceptance_test" }] },
+    { target = "dev", after_deploy = [{ test = "image.check" }] },
     { target = "prod", before_deploy = [{ approval = "platform-owner" }] },
   ]
 }
 ```
 
-Without `dockerfile` the project builds its own image and publishes it with the CI action. Each delegated input becomes required in every project bound to the pipeline.
+| Declaration | Platform behavior |
+| --- | --- |
+| `dockerfile` input | Builds one linux/amd64 OCI image from the Dockerfile's directory, then runs the image's check before publication. A missing label or a failed check stops the release. |
+| `test = "image.check"` gate | The stage's host runs the same check in the deployed container. The stage holds when it fails, until the owner restores an image that passes. |
+
+The gate is legal only in `after_deploy` of the first stage. That stage runs offline with no live secret, so its host can execute a project command safely. A later stage runs no project command.
+
+Without `dockerfile` the project builds its own image and publishes it with the CI action. The gate still applies, so that image also names its check. A pipeline can use `project_inputs = []`.
+
+A declared gate does not enforce itself. No released component reads `stages` while a release runs. A gate holds because the owner enrolled the stage's host, approval and bake to match the reviewed route. Keep the two in step.
 
 ## Group projects into applications
 
@@ -700,7 +714,7 @@ Register an `image-repository` offering for each visibility you allow. A `public
 
 <!-- example: images/platform.hcl -->
 ```hcl
-contract_version = "0.18.0"
+contract_version = "0.19.0"
 tooling_account  = "tools"
 registries       = ["environments", "accounts", "applications"]
 

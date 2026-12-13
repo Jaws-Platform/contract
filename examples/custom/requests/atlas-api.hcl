@@ -1,6 +1,4 @@
-contract_version = "0.18.0"
+contract_version = "0.19.0"
 project          = "atlas-api"
 
-deployment "release" {
-  inputs = { acceptance_test = "tests/acceptance.py" }
-}
+deployment "release" {}
