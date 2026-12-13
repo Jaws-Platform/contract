@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.19.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.20.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.19.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.20.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `environments`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -183,7 +183,17 @@ Use a full HTTPS URL with a host and one or more repository path segments. Neste
 | `instance_type` | yes | string, min length `1` | Instance type selected by the platform owner. |
 | `market` | yes | one of `spot`, `on-demand` | Purchase option used for compute. |
 | `max_hours` | yes | integer, minimum `1` | Runtime limit in hours. For training it covers the entire campaign. |
+| `max_gpu_seconds` | no | integer, minimum `1` | Cumulative GPU-seconds across all attempts, including failed attempts. |
+| `max_retries` | no | integer, minimum `0` | Spot replacement ceiling. Zero permits only the initial attempt. |
+| `recovery` | no | one of `review`, `automatic-on-capacity-loss` | Action after verified capacity loss with a compatible checkpoint. |
 | `whole_cores` | no | boolean | Request whole CPU cores for the workload. |
+
+## gpu_approvers
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `users` | no | list of [exact_access_name](#exact_access_name), distinct items |  |
+| `groups` | no | list of [exact_access_name](#exact_access_name), distinct items |  |
 
 ## site
 
@@ -254,6 +264,10 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `tags` | no | [tags](#tags) |  |
 | `repository` | yes | [repository_url](#repository_url) | Full HTTPS repository URL, including the host and complete repository path. JAWS matches this value exactly. The platform verifies the submitting identity separately. |
 | `name_prefix` | no | string, matches `^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`, excludes pattern `[^a-z0-9-]` | Optional prefix for new physical names the platform selects for this project across environments and resource kinds. Omit to use the base name alone. When set, join the prefix and base with a hyphen and validate the complete name for its resource kind. Existing and in-flight bindings keep their recorded names. |
+| `max_concurrent_gpu_jobs` | no | integer, minimum `1` | Shared slots across all training and GPU qualification profiles. |
+| `gpu_approval_window` | no | string, matches `^[1-9][0-9]*[smh]$`, excludes pattern `[^0-9smh]` | Time from explicit approval to admission, in seconds, minutes or hours. |
+| `training_approvers` | no | [gpu_approvers](#gpu_approvers) | People who may approve a single GPU qualification or training plan. |
+| `manual_recovery_approvers` | no | [gpu_approvers](#gpu_approvers) | People who may approve one On-Demand continuation. |
 | `jobs` | no | map from [name](#name) to object | Named jobs this repository may request. The owner selects the pipeline for each operation. |
 | `jobs.<label>.pipeline` | yes | [name](#name) | Platform pipeline for this job. |
 | `deployments` | no | map from [name](#name) to object | Named deployments this repository may request. The owner binds each operation to its pipeline and target. |
@@ -275,8 +289,16 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `homepage` | no | [homepage](#homepage) |  |
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
-| `workload` | yes | one of `site-publish`, `private-site`, `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training`, `container-service`, `databricks-workspace`, `publish-image` | Built-in behavior selected for the pipeline. |
+| `workload` | yes | one of `site-publish`, `private-site`, `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training`, `restore-qualification`, `container-service`, `databricks-workspace`, `publish-image` | Built-in behavior selected for the pipeline. |
 | `project_inputs` | yes | list of [name](#name), distinct items | Input names the project must supply when using this pipeline. |
+| `submission_inputs` | no | list of one of `profile`, `image_digest`, `snapshot`, `config`, distinct items | Required inputs selected for one immutable GPU request. |
+| `optional_submission_inputs` | no | list of one of `wall_time`, `gpu_time`, `retries`, distinct items | Delegated per-campaign limits. Omission inherits the selected profile ceiling. Only Spot accepts retries. |
+| `environment` | no | [name](#name) | Typed workload environment reference in the enrolled application. |
+| `checkpoints` | no | string, min length `1` | Dedicated recovery storage, retained indefinitely. |
+| `qualification_job` | no | [name](#name) | Enrolled job providing restore evidence for this trainer. |
+| `restore_issuer` | no | [name](#name) | Trusted verifier binding for the qualification result. |
+| `max_wall_seconds` | no | integer, minimum `1` | Qualification deadline from acceptance, including queues and both phases. |
+| `max_gpu_seconds` | no | integer, minimum `1` | Cumulative compute limit over both qualification phases. |
 | `allowed_paths` | no | list of string, min length `1`, distinct items | Source paths permitted by a mirror pipeline. |
 | `writes` | no | list of string, min length `1`, distinct items | Output locations the pipeline may write. |
 | `reads` | no | list of string, min length `1`, distinct items | Data locations the pipeline may read. |
@@ -293,7 +315,7 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 
 ### Fields by workload
 
-Every pipeline requires `workload` and `project_inputs`. The table lists the extra fields permitted for each workload. A delegated input becomes required in a project that uses the pipeline.
+Every pipeline requires `workload` and `project_inputs`. The table lists the extra fields permitted for each workload. The project supplies `project_inputs` in HCL. A GPU request supplies `submission_inputs` at preview and may omit `optional_submission_inputs`. See the [managed GPU requirements](../gpu.md).
 
 | Workload | Other required fields | Other optional fields | Allowed project inputs |
 | --- | --- | --- | --- |
@@ -304,7 +326,8 @@ Every pipeline requires `workload` and `project_inputs`. The table lists the ext
 | `run-publication` | `submitters`, `writes`, `verify`, `retention` | `display_name`, `description`, `homepage`, `icon`, `tags` | `audit_file` |
 | `cpu-job` | `profile`, `writes` | `display_name`, `description`, `homepage`, `icon`, `tags`, `reads` | `entrypoint` |
 | `cpu-evaluation` | `profile`, `evaluation` | `display_name`, `description`, `homepage`, `icon`, `tags` | `entrypoint`, `settings`, `openings` |
-| `gpu-training` | `allowed_profiles`, `reads`, `writes`, `resume` | `display_name`, `description`, `homepage`, `icon`, `tags` | `entrypoint`, `profile`, `dataset`, `output` |
+| `gpu-training` | `allowed_profiles`, `reads`, `writes`, `resume` | `display_name`, `description`, `homepage`, `icon`, `tags`, `submission_inputs`, `optional_submission_inputs`, `environment`, `checkpoints`, `qualification_job` | `entrypoint`, `profile`, `dataset`, `output` |
+| `restore-qualification` | `submission_inputs`, `environment`, `profile`, `max_wall_seconds`, `max_gpu_seconds`, `writes`, `restore_issuer` | `display_name`, `description`, `homepage`, `icon`, `tags` | `restore_test`, `fixture` |
 | `container-service` | `stages` | `display_name`, `description`, `homepage`, `icon`, `tags` | `dockerfile` |
 | `databricks-workspace` | `reads`, `cost_center` | `display_name`, `description`, `homepage`, `icon`, `tags` | `reads` |
 | `publish-image` | `github_environment` | `display_name`, `description`, `homepage`, `icon`, `tags` | exactly `["repository"]` |

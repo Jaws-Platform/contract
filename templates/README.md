@@ -1,6 +1,6 @@
 # Start with two repositories
 
-These fictional [owner](owner/.jaws/platform.hcl) and [gateway](gateway/.jaws/project.hcl) templates show the same grant and request as the [image conformance example](../examples/images). They require a Core build supporting Contract 0.19.0. From the Contract checkout, review the pair offline with explicit paths.
+These fictional [owner](owner/.jaws/platform.hcl) and [gateway](gateway/.jaws/project.hcl) templates show the same grant and request as the [image conformance example](../examples/images). They require a Core build supporting Contract 0.20.0. From the Contract checkout, review the pair offline with explicit paths.
 
 ```sh
 jaws core validate --platform templates/owner/.jaws/platform.hcl \

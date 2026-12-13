@@ -1,4 +1,4 @@
-contract_version = "0.19.0"
+contract_version = "0.20.0"
 project          = "atlas-api"
 
 deployment "release" {}

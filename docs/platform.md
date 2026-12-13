@@ -1,5 +1,7 @@
 # Platform guide
 
+Contract 0.20.0 adds [GPU training and restore qualification](gpu.md). To adopt it, update the platform and project headers together. When upgrading from 0.19.0, existing workloads need no other changes.
+
 Keep the [owner entry](../templates/owner/.jaws/platform.hcl) at `.jaws/platform.hcl` in the protected owner repository. Load only named sibling registries under `.jaws/registries/`. [Layout and migration](../templates/README.md)
 
 ## Upgrade from 0.18.0
@@ -714,7 +716,7 @@ Register an `image-repository` offering for each visibility you allow. A `public
 
 <!-- example: images/platform.hcl -->
 ```hcl
-contract_version = "0.19.0"
+contract_version = "0.20.0"
 tooling_account  = "tools"
 registries       = ["environments", "accounts", "applications"]
 
