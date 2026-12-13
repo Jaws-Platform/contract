@@ -13,7 +13,7 @@ import (
 	"io/fs"
 )
 
-//go:embed shared custom placements images image-check
+//go:embed shared custom placements images image-check gpu
 //go:embed managed-static-site/*.hcl
 //go:embed applications/*.hcl applications/registries/*.hcl
 //go:embed expressions/*.hcl expressions/*.json expressions/registries/*.hcl

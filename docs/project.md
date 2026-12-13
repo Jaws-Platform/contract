@@ -1,5 +1,7 @@
 # Project guide
 
+Contract 0.20.0 adds [GPU training and restore qualification](gpu.md). To adopt it, update the platform and project headers together. When upgrading from 0.19.0, existing workloads need no other changes.
+
 Keep one [project declaration](../templates/gateway/.jaws/project.hcl) in the repository root’s `.jaws/` directory. Use `project.hcl` for a new project or keep an existing `jaws.hcl` basename. Keep application paths relative to their original source or build root. [Layout and migration](../templates/README.md) Set `project` to the stable key in the owner’s application `projects` map, such as `docs`. The platform owner maintains the repository URL in that enrollment. In a deployment or job, use the exact kind and label granted by the platform. Supply only the pipeline's delegated inputs. An operation with no delegated inputs may have an empty body. In a resource block, your team chooses a logical resource name and `uses` selects a granted offering. [Platform projects](platform.md#upgrade-from-0150)
 
 Account contacts belong to the platform owner. Project HCL cannot set contact records, select defaults or opt an account out of contact management. [Rejected project declaration](../examples/rejected/account-contacts.hcl)
@@ -7,7 +9,7 @@ Account contacts belong to the platform owner. Project HCL cannot set contact re
 For a platform upgrading from 0.14.0, update your version to 0.15.0 together with the owner. Project declarations need no other change, and they stay literal: expressions are a platform feature. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0140)
 
 
-For 0.16.0 through 0.19.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. See the [application migration guide](platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
+For 0.16.0 through 0.20.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. See the [application migration guide](platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
 
 ## Request a private bucket
 
@@ -154,7 +156,7 @@ Request the repository first, then name it in the publish job. The gateway team 
 
 <!-- example: images/requests/gateway.hcl -->
 ```hcl
-contract_version = "0.19.0"
+contract_version = "0.20.0"
 project          = "gateway"
 
 resource "gateway" {

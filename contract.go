@@ -6,7 +6,7 @@ import (
 	"io/fs"
 )
 
-//go:embed schema/*.schema.json schema/v0.11.0/*.schema.json schema/v0.12.0/*.schema.json schema/v0.13.0/*.schema.json schema/v0.14.0/*.schema.json schema/v0.15.0/*.schema.json schema/v0.16.0/*.schema.json schema/v0.17.0/*.schema.json schema/v0.18.0/*.schema.json
+//go:embed schema/*.schema.json schema/v0.11.0/*.schema.json schema/v0.12.0/*.schema.json schema/v0.13.0/*.schema.json schema/v0.14.0/*.schema.json schema/v0.15.0/*.schema.json schema/v0.16.0/*.schema.json schema/v0.17.0/*.schema.json schema/v0.18.0/*.schema.json schema/v0.19.0/*.schema.json
 var schemaFiles embed.FS
 
 // Schemas returns a read-only filesystem containing platform.schema.json and project.schema.json.
@@ -24,6 +24,8 @@ func SchemasFor(version string) (fs.FS, error) {
 	case "0.15.0":
 		return fs.Sub(schemaFiles, "schema/v0.15.0")
 	case "0.19.0":
+		return fs.Sub(schemaFiles, "schema/v0.19.0")
+	case "0.20.0":
 		return Schemas(), nil
 	case "0.18.0":
 		return fs.Sub(schemaFiles, "schema/v0.18.0")

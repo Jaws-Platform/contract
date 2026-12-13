@@ -61,7 +61,7 @@ def fields(node, prefix=""):
 def workload_table(node):
     rows = ["### Fields by workload", "",
             "Every pipeline requires `workload` and `project_inputs`. The table lists the extra "
-            "fields permitted for each workload. A delegated input becomes required in a project that uses the pipeline.", "",
+            "fields permitted for each workload. The project supplies `project_inputs` in HCL. A GPU request supplies `submission_inputs` at preview and may omit `optional_submission_inputs`. See the [managed GPU requirements](../gpu.md).", "",
             "| Workload | Other required fields | Other optional fields | Allowed project inputs |",
             "| --- | --- | --- | --- |"]
     for rule in node["allOf"]:

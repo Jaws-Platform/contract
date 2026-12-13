@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.19.0",
+  "title": "JAWS platform · normalized HCL 0.20.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.19.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.20.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
@@ -322,9 +322,31 @@
         "instance_type": {"description": "Instance type selected by the platform owner.", "type": "string", "minLength": 1},
         "market": {"description": "Purchase option used for compute.", "enum": ["spot", "on-demand"]},
         "max_hours": {"description": "Runtime limit in hours. For training it covers the entire campaign.", "type": "integer", "minimum": 1},
+        "max_gpu_seconds": {"description": "Cumulative GPU-seconds across all attempts, including failed attempts.", "type": "integer", "minimum": 1},
+        "max_retries": {"description": "Spot replacement ceiling. Zero permits only the initial attempt.", "type": "integer", "minimum": 0},
+        "recovery": {"description": "Action after verified capacity loss with a compatible checkpoint.", "enum": ["review", "automatic-on-capacity-loss"]},
         "whole_cores": {"description": "Request whole CPU cores for the workload.", "type": "boolean"}
       },
-      "required": ["instance_type", "market", "max_hours"]
+      "required": ["instance_type", "market", "max_hours"],
+      "if": {"anyOf": [{"required": ["max_gpu_seconds"]}, {"required": ["max_retries"]}, {"required": ["recovery"]}]},
+      "then": {
+        "required": ["max_gpu_seconds", "recovery"],
+        "if": {"properties": {"market": {"const": "spot"}}},
+        "then": {"required": ["max_retries"], "properties": {"recovery": {"const": "automatic-on-capacity-loss"}}},
+        "else": {"not": {"required": ["max_retries"]}, "properties": {"recovery": {"const": "review"}}}
+      }
+    },
+    "gpu_approvers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "users": {"type": "array", "items": {"$ref": "#/$defs/exact_access_name"}, "uniqueItems": true},
+        "groups": {"type": "array", "items": {"$ref": "#/$defs/exact_access_name"}, "uniqueItems": true}
+      },
+      "anyOf": [
+        {"required": ["users"], "properties": {"users": {"minItems": 1}}},
+        {"required": ["groups"], "properties": {"groups": {"minItems": 1}}}
+      ]
     },
     "site": {
       "type": "object",
@@ -486,6 +508,10 @@
           "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",
           "not": {"pattern": "[^a-z0-9-]"}
         },
+        "max_concurrent_gpu_jobs": {"description": "Shared slots across all training and GPU qualification profiles.", "type": "integer", "minimum": 1},
+        "gpu_approval_window": {"description": "Time from explicit approval to admission, in seconds, minutes or hours.", "type": "string", "pattern": "^[1-9][0-9]*[smh]$", "not": {"pattern": "[^0-9smh]"}},
+        "training_approvers": {"description": "People who may approve a single GPU qualification or training plan.", "$ref": "#/$defs/gpu_approvers"},
+        "manual_recovery_approvers": {"description": "People who may approve one On-Demand continuation.", "$ref": "#/$defs/gpu_approvers"},
         "jobs": {
           "description": "Named jobs this repository may request. The owner selects the pipeline for each operation.",
           "type": "object",
@@ -549,12 +575,21 @@
             "cpu-job",
             "cpu-evaluation",
             "gpu-training",
+            "restore-qualification",
             "container-service",
             "databricks-workspace",
             "publish-image"
           ]
         },
         "project_inputs": {"description": "Input names the project must supply when using this pipeline.", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "submission_inputs": {"description": "Required inputs selected for one immutable GPU request.", "type": "array", "uniqueItems": true, "items": {"enum": ["profile", "image_digest", "snapshot", "config"]}},
+        "optional_submission_inputs": {"description": "Delegated per-campaign limits. Omission inherits the selected profile ceiling. Only Spot accepts retries.", "type": "array", "uniqueItems": true, "items": {"enum": ["wall_time", "gpu_time", "retries"]}},
+        "environment": {"description": "Typed workload environment reference in the enrolled application.", "$ref": "#/$defs/name"},
+        "checkpoints": {"description": "Dedicated recovery storage, retained indefinitely.", "type": "string", "minLength": 1},
+        "qualification_job": {"description": "Enrolled job providing restore evidence for this trainer.", "$ref": "#/$defs/name"},
+        "restore_issuer": {"description": "Trusted verifier binding for the qualification result.", "$ref": "#/$defs/name"},
+        "max_wall_seconds": {"description": "Qualification deadline from acceptance, including queues and both phases.", "type": "integer", "minimum": 1},
+        "max_gpu_seconds": {"description": "Cumulative compute limit over both qualification phases.", "type": "integer", "minimum": 1},
         "allowed_paths": {"description": "Source paths permitted by a mirror pipeline.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
         "writes": {"description": "Output locations the pipeline may write.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
         "reads": {"description": "Data locations the pipeline may read.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
@@ -633,9 +668,33 @@
         {
           "if": {"properties": {"workload": {"const": "gpu-training"}}},
           "then": {
-            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "allowed_profiles", "reads", "writes", "resume"]},
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "allowed_profiles", "reads", "writes", "resume", "submission_inputs", "optional_submission_inputs", "environment", "checkpoints", "qualification_job"]},
             "properties": {"project_inputs": {"items": {"enum": ["entrypoint", "profile", "dataset", "output"]}}},
-            "required": ["allowed_profiles", "reads", "writes", "resume"]
+            "required": ["allowed_profiles", "reads", "writes", "resume"],
+            "if": {"anyOf": [{"required": ["environment"]}, {"required": ["submission_inputs"]}, {"required": ["optional_submission_inputs"]}, {"required": ["checkpoints"]}, {"required": ["qualification_job"]}]},
+            "then": {
+              "required": ["submission_inputs", "environment", "checkpoints", "qualification_job"],
+              "properties": {
+                "submission_inputs": {"minItems": 4},
+                "project_inputs": {"minItems": 3, "items": {"enum": ["entrypoint", "dataset", "output"]}},
+                "allowed_profiles": {"minItems": 1},
+                "reads": {"minItems": 1},
+                "writes": {"minItems": 1},
+                "resume": {"const": "last-complete-compatible-checkpoint"}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties": {"workload": {"const": "restore-qualification"}}},
+          "then": {
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "submission_inputs", "environment", "profile", "max_wall_seconds", "max_gpu_seconds", "writes", "restore_issuer"]},
+            "required": ["submission_inputs", "environment", "profile", "max_wall_seconds", "max_gpu_seconds", "writes", "restore_issuer"],
+            "properties": {
+              "submission_inputs": {"const": ["image_digest"]},
+              "project_inputs": {"minItems": 2, "items": {"enum": ["restore_test", "fixture"]}},
+              "writes": {"minItems": 1, "maxItems": 1}
+            }
           }
         },
         {

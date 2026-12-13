@@ -17,7 +17,7 @@ func TestSchemas(t *testing.T) {
 }
 
 func TestSchemaVersions(t *testing.T) {
-	for _, version := range []string{"0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0", "0.18.0", "0.19.0"} {
+	for _, version := range []string{"0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0", "0.18.0", "0.19.0", "0.20.0"} {
 		fsys, err := contract.SchemasFor(version)
 		if err != nil {
 			t.Fatal(err)
@@ -35,7 +35,8 @@ func TestSchemaVersions(t *testing.T) {
 }
 
 func TestExamples(t *testing.T) {
-	if err := fstest.TestFS(examples.Files(), "applications/platform.hcl", "applications/project.hcl",
+	if err := fstest.TestFS(examples.Files(), "gpu/platform.hcl", "gpu/project.hcl", "gpu/experiments/run-42.json",
+		"applications/platform.hcl", "applications/project.hcl",
 		"managed-static-site/platform.hcl", "managed-static-site/project.hcl",
 		"applications/registries/applications.hcl", "applications/registries/projects.hcl",
 		"applications/registries/infrastructure.hcl", "applications/registries/organizations.hcl",
