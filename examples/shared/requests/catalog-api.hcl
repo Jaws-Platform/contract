@@ -1,6 +1,10 @@
-contract_version = "0.17.0"
+contract_version = "0.18.0"
 project          = "catalog-api"
 
 deployment "release" {
-  inputs = { acceptance_test = "tests/acceptance.py" }
+  inputs = {
+    dockerfile      = "Dockerfile"
+    smoke_test      = "tests/smoke.sh"
+    acceptance_test = "tests/acceptance.py"
+  }
 }

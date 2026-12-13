@@ -2,9 +2,13 @@
 
 Keep the [owner entry](../templates/owner/.jaws/platform.hcl) at `.jaws/platform.hcl` in the protected owner repository. Load only named sibling registries under `.jaws/registries/`. [Layout and migration](../templates/README.md)
 
+## Upgrade from 0.17.0
+
+Update both declaration headers to 0.18.0 together. Nothing else changes. A `container-service` pipeline may now also delegate `dockerfile` and `smoke_test`, so a project can hand its image build and offline check to the platform's release workflow. See [Delegate the image build](#delegate-the-image-build).
+
 ## Upgrade from 0.16.0
 
-Update both declaration headers to 0.17.0 together. Nothing else changes. The release adds the [image repository offering and the `publish-image` workload](#offer-image-repositories-and-publishing).
+Update both declaration headers to 0.17.0 or later together. Nothing else changes. The release adds the [image repository offering and the `publish-image` workload](#offer-image-repositories-and-publishing).
 
 ## Upgrade from 0.15.0
 
@@ -220,6 +224,29 @@ The reader evaluates every expression first and then applies the schema and the 
 - A local may reference other locals in any order. A cycle or an undefined name is rejected before any value is used.
 - Written block labels, `contract_version` and `registries` stay literal. Only `labels` in a `dynamic` block computes a label. Project declarations stay literal.
 - A refactor that evaluates to the same values is the same declaration. Compare the normalized output before and after to review one.
+
+## Delegate the image build
+
+A `container-service` pipeline can delegate three project inputs. Delegate `dockerfile` and `smoke_test` when the platform's release workflow should build and check the image, so the project keeps only a Dockerfile and its tests. [Shared example](../examples/shared/registries/pipelines.hcl)
+
+| Input | Project supplies | Platform behavior |
+| --- | --- | --- |
+| `dockerfile` | Repository-relative Dockerfile path | Builds one linux/amd64 OCI image from the Dockerfile's directory. |
+| `smoke_test` | Repository-relative executable | Runs it offline against that exact image before publication. A failure stops the release. |
+| `acceptance_test` | Repository-relative test | Runs it for each `test = "project.acceptance_test"` gate. |
+
+```hcl
+pipeline "service-release" {
+  workload       = "container-service"
+  project_inputs = ["dockerfile", "smoke_test", "acceptance_test"]
+  stages = [
+    { target = "dev", after_deploy = [{ test = "project.acceptance_test" }] },
+    { target = "prod", before_deploy = [{ approval = "platform-owner" }] },
+  ]
+}
+```
+
+Without `dockerfile` the project builds its own image and publishes it with the CI action. Each delegated input becomes required in every project bound to the pipeline.
 
 ## Group projects into applications
 
@@ -673,7 +700,7 @@ Register an `image-repository` offering for each visibility you allow. A `public
 
 <!-- example: images/platform.hcl -->
 ```hcl
-contract_version = "0.17.0"
+contract_version = "0.18.0"
 tooling_account  = "tools"
 registries       = ["environments", "accounts", "applications"]
 
