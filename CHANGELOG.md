@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/Jaws-Platform/contract/compare/v0.17.1...v0.18.0) (2026-12-13)
+
+
+### Features
+
+* **schema:** let container-service pipelines delegate the image build ([#42](https://github.com/Jaws-Platform/contract/issues/42)) ([df95b9d](https://github.com/Jaws-Platform/contract/commit/df95b9d05067a37abd3acaa8396ec02c01b7c0c9))
+
 ## [0.17.1](https://github.com/Jaws-Platform/contract/compare/v0.17.0...v0.17.1) (2026-12-13)
 
 
