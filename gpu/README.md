@@ -32,3 +32,9 @@ The [tests](verify_test.go) cover record parsing, inventory boundaries, two sign
 The launcher stages only the selected experiment, effective parameters, dataset versions, executable identities, restore record, authorized prefixes and timing information. A restore pass binds both provider IDs. A capacity report must identify a matching host and event time, final writer fence and drain. A missing start timestamp requires independent confirmation that the job never started.
 
 The [local journal](local/journal.go) requires a private directory with atomic hard links and durable file and directory sync. Keep it separate from PostgreSQL backups. Identical archive writes can replay. Send and startup permissions require exclusive creation even for identical bytes. The single-host implementation supplies no multi-host consistency or privilege separation.
+
+## Installation cutoff
+
+[Dispatch decisions](dispatch.go) use a separate signature domain under the installation root. The protected journal is private to one installation. A new project starts closed. An affirmative decision binds the project, repository, workload account, region, environment, bucket and job names. It confers no job approval, recovery review or spend grant.
+
+Record a signed negative decision before rollback. The cutoff is monotonic for that project in this journal. Repeated identical decisions are safe. Replaying a previous activation after closure fails. A project change cannot bypass the closure under the same name. Keep the original journal, approvals and job receipts available for reconciliation. There is no reactivation procedure in this candidate.
