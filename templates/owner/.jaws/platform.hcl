@@ -1,4 +1,4 @@
-contract_version = "0.17.0"
+contract_version = "0.18.0"
 tooling_account  = "tools"
 registries       = ["environments", "accounts", "applications"]
 

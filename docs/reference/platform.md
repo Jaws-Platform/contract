@@ -1,6 +1,6 @@
 # Platform field reference
 
-Contract 0.17.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.18.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
 Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
@@ -8,7 +8,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.17.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.18.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `environments`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -305,7 +305,7 @@ Every pipeline requires `workload` and `project_inputs`. The table lists the ext
 | `cpu-job` | `profile`, `writes` | `display_name`, `description`, `homepage`, `icon`, `tags`, `reads` | `entrypoint` |
 | `cpu-evaluation` | `profile`, `evaluation` | `display_name`, `description`, `homepage`, `icon`, `tags` | `entrypoint`, `settings`, `openings` |
 | `gpu-training` | `allowed_profiles`, `reads`, `writes`, `resume` | `display_name`, `description`, `homepage`, `icon`, `tags` | `entrypoint`, `profile`, `dataset`, `output` |
-| `container-service` | `stages` | `display_name`, `description`, `homepage`, `icon`, `tags` | `acceptance_test` |
+| `container-service` | `stages` | `display_name`, `description`, `homepage`, `icon`, `tags` | `acceptance_test`, `dockerfile`, `smoke_test` |
 | `databricks-workspace` | `reads`, `cost_center` | `display_name`, `description`, `homepage`, `icon`, `tags` | `reads` |
 | `publish-image` | `github_environment` | `display_name`, `description`, `homepage`, `icon`, `tags` | exactly `["repository"]` |
 

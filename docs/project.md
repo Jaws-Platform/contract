@@ -7,7 +7,7 @@ Account contacts belong to the platform owner. Project HCL cannot set contact re
 For a platform upgrading from 0.14.0, update your version to 0.15.0 together with the owner. Project declarations need no other change, and they stay literal: expressions are a platform feature. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0140)
 
 
-For 0.16.0 and 0.17.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. See the [application migration guide](platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
+For 0.16.0 through 0.18.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. See the [application migration guide](platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
 
 ## Request a private bucket
 
@@ -81,6 +81,18 @@ deployment "release-status" {}
 ```
 <!-- end example -->
 
+When the owner's service pipeline delegates the image build, name your Dockerfile and an offline smoke test next to the acceptance test. The platform builds one linux/amd64 image from the Dockerfile's directory, runs the smoke test against that exact image and publishes only an image that passed. Your repository keeps the Dockerfile and the test scripts, not the build and publish steps. [Shared example](../examples/shared/requests/catalog-api.hcl) · [Platform guide](platform.md#delegate-the-image-build)
+
+```hcl
+deployment "release" {
+  inputs = {
+    dockerfile      = "Dockerfile"
+    smoke_test      = "tests/smoke.sh"
+    acceptance_test = "tests/acceptance.py"
+  }
+}
+```
+
 When a declaration is rejected, check the repository’s project registration, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Projects](../examples/platform/registries/projects.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
 
 When upgrading from 0.5.0 or 0.6.0 to 0.7.0, compare each old job or deployment `uses` value with the owner's new grant before removing that field. Preserve resource `uses` and coordinate any resource environment rename with the owner. The owner sets the entire release route and its gates on the pipeline. A project cannot request selected stages in `inputs`. The candidate 0.8.0 adds workforce grants to the platform interface. A 0.7.0 project updates its version field when its platform adopts a compatible consumer. [Upgrade guide](../README.md#upgrade-from-070)
@@ -138,7 +150,7 @@ Request the repository first, then name it in the publish job. The gateway team 
 
 <!-- example: images/requests/gateway.hcl -->
 ```hcl
-contract_version = "0.17.0"
+contract_version = "0.18.0"
 project          = "gateway"
 
 resource "gateway" {

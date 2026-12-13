@@ -77,7 +77,7 @@ def read_fixture(path, block_types, typed=False):
 def read_platform(folder):
     kinds = [kind for kinds in REGISTRIES.values() for kind in kinds]
     platform = read_fixture(folder / "platform.hcl", kinds)
-    typed = platform.get("contract_version") == "0.17.0"
+    typed = platform.get("contract_version") == "0.18.0"
     if typed:
         platform = read_fixture(folder / "platform.hcl", kinds, typed=True)
     if platform.keys() & {"primary_contact", "alternate_contact"}:
