@@ -1,8 +1,8 @@
 pipeline "atlas-release" {
   workload       = "container-service"
-  project_inputs = ["acceptance_test"]
+  project_inputs = []
   stages = [
-    { target = "omega", after_deploy = [{ test = "project.acceptance_test" }] },
+    { target = "omega", after_deploy = [{ test = "image.check" }] },
     { target = "alpha" },
     { target = "beta" },
     { target = "gamma" },

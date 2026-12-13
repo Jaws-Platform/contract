@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.18.0",
+  "title": "JAWS platform · normalized HCL 0.19.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.18.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.19.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
@@ -642,7 +642,13 @@
           "if": {"properties": {"workload": {"const": "container-service"}}},
           "then": {
             "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "stages"]},
-            "properties": {"project_inputs": {"items": {"enum": ["acceptance_test", "dockerfile", "smoke_test"]}}},
+            "properties": {
+              "project_inputs": {"items": {"enum": ["dockerfile"]}},
+              "stages": {
+                "prefixItems": [{"$ref": "#/$defs/stage"}],
+                "items": {"properties": {"after_deploy": {"items": {"not": {"required": ["test"]}}}}}
+              }
+            },
             "required": ["stages"]
           }
         },
@@ -699,7 +705,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {"test": {"description": "Project acceptance test to run.", "const": "project.acceptance_test"}},
+          "properties": {"test": {"description": "Check named by the release image. Legal only after the first stage's deploy.", "const": "image.check"}},
           "required": ["test"]
         }
       ]
@@ -709,7 +715,7 @@
       "additionalProperties": false,
       "properties": {
         "target": {"description": "Logical workload environment name.", "$ref": "#/$defs/name"},
-        "before_deploy": {"description": "Ordered gates evaluated before deployment to this target.", "type": "array", "items": {"$ref": "#/$defs/gate"}, "minItems": 1},
+        "before_deploy": {"description": "Ordered gates evaluated before deployment to this target. Cannot hold a `test` gate.", "type": "array", "items": {"$ref": "#/$defs/gate", "not": {"required": ["test"]}}, "minItems": 1},
         "after_deploy": {"description": "Ordered gates evaluated after deployment to this target.", "type": "array", "items": {"$ref": "#/$defs/gate"}, "minItems": 1}
       },
       "required": ["target"]

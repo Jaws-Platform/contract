@@ -3,6 +3,9 @@
 // The expressions directory pairs a platform written with local values and
 // expressions with expected.json, the normalized declaration a reader must
 // produce from it. Its rejected directory maps each file to its denial.
+//
+// image-check/labels.json holds the label values that every reader of the image
+// check must accept or reject. See docs/image-check.md.
 package examples
 
 import (
@@ -10,7 +13,7 @@ import (
 	"io/fs"
 )
 
-//go:embed shared custom placements images
+//go:embed shared custom placements images image-check
 //go:embed managed-static-site/*.hcl
 //go:embed applications/*.hcl applications/registries/*.hcl
 //go:embed expressions/*.hcl expressions/*.json expressions/registries/*.hcl

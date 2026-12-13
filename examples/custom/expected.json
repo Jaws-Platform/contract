@@ -41,7 +41,7 @@
         "account_alias": "shared-omega",
         "after_deploy": [
           {
-            "test": "project.acceptance_test"
+            "test": "image.check"
           }
         ],
         "target": "omega"
