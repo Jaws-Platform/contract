@@ -11,6 +11,10 @@ The JAWS contract defines two HCL interfaces that share one version. A platform 
 
 For 0.16.0 and 0.17.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. 0.17.0 adds [image repositories and the `publish-image` workload](docs/platform.md#offer-image-repositories-and-publishing). See the [application migration guide](docs/platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
 
+## Repository layout
+
+Keep [.jaws/platform.hcl](templates/owner/.jaws/platform.hcl) and [.jaws/registries/](templates/owner/.jaws/registries/) in the protected owner repository. A project keeps [.jaws/project.hcl](templates/gateway/.jaws/project.hcl) or its existing `.jaws/jaws.hcl` in its own repository. [Copy a template or migrate an existing checkout](templates/README.md). The versioned examples below retain their fixture paths for Go consumers.
+
 ## Documentation
 
 | Author | Guide | Generated field reference |
