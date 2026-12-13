@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/Jaws-Platform/contract/compare/v0.19.0...v0.20.0) (2026-12-13)
+
+
+### Features
+
+* **schema:** define GPU training and restore qualification inputs ([9944c13](https://github.com/Jaws-Platform/contract/commit/9944c1322a4285be3ab07c41295a4999496c4aaf))
+
 ## [0.19.0](https://github.com/Jaws-Platform/contract/compare/v0.18.0...v0.19.0) (2026-12-13)
 
 
