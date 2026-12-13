@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/Jaws-Platform/contract/compare/v0.20.0...v0.21.0) (2026-12-13)
+
+
+### Features
+
+* **schema:** define signed managed gpu plans and launch evidence ([8790f1a](https://github.com/Jaws-Platform/contract/commit/8790f1aaa322d51dde3ddf142ebed0cfb416acd9))
+
 ## [0.20.0](https://github.com/Jaws-Platform/contract/compare/v0.19.0...v0.20.0) (2026-12-13)
 
 
