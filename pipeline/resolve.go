@@ -34,11 +34,13 @@ func Digest(v any) string {
 	return fmt.Sprintf("sha256:%x", sha256.Sum256(raw))
 }
 
-// Resolve returns the pipeline a release runs. Otherwise it returns the
-// template's problems or, for a usable template, the project's.
+// Resolve returns the pipeline a release runs. Otherwise it returns one problem
+// for an unusable project, deployment or pipeline name, or what Fit found.
 func Resolve(project, deployment, name string, t Template, p Project) (Resolved, []Problem) {
-	if problems := t.Problems(); problems != nil {
-		return Resolved{}, problems
+	for _, n := range []struct{ what, value string }{{"project", project}, {"deployment", deployment}, {"pipeline", name}} {
+		if !nameForm.MatchString(n.value) {
+			return Resolved{}, []Problem{{"", fmt.Sprintf("%s: %q is not a name", n.what, n.value)}}
+		}
 	}
 	if problems := Fit(name, t, p); problems != nil {
 		return Resolved{}, problems

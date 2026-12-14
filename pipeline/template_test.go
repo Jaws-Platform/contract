@@ -42,6 +42,41 @@ func TestDecodeIsStrict(t *testing.T) {
 	}
 }
 
+// Readers that keep the first, the last or a mixture of repeated keys would
+// see different pipelines in one document.
+func TestDecodeRefusesAmbiguousKeys(t *testing.T) {
+	const stages = `"stage":[{"name":"dev","check":"image"},{"name":"prod","approval":"platform-owner"}]`
+	for name, raw := range map[string]string{
+		"stage twice":       `{"pipeline":"p",` + stages + `,"stage":[{"name":"dev"},{"name":"prod"}]}`,
+		"build twice":       `{"pipeline":"p","build":{"dockerfile":"Dockerfile"},"build":{"check":"image"},` + stages + `}`,
+		"step twice":        `{"pipeline":"p","stage":[{"name":"dev","check":"image","check":"image"}]}`,
+		"folded long s":     `{"pipeline":"p","\u017ftage":[{"name":"dev"}]}`,
+		"key with capitals": `{"Pipeline":"p","stage":[{"name":"dev"}]}`,
+	} {
+		if got, err := DecodeProject([]byte(raw)); err == nil {
+			t.Errorf("%s: accepted as %+v", name, got)
+		}
+	}
+	if _, err := DecodeTemplate([]byte(`{"stage":[{"name":"dev","healthy_for":{"min":"5m","max":"9m","max":"90m"}}]}`)); err == nil {
+		t.Error("a limit written twice was accepted")
+	}
+}
+
+// The schema refuses these, so the package must too.
+func TestRuleFormsMatchTheSchema(t *testing.T) {
+	for _, form := range []string{
+		`{"min":"5m","max":"9m","any":false}`, `{"any":true,"one_of":[]}`, `{"one_of":[]}`, `{"any":"true"}`, `{}`, `[]`, `5`,
+	} {
+		if _, err := DecodeTemplate([]byte(`{"build":{"dockerfile":` + form + `,"check":"image"},"stage":[{"name":"dev"}]}`)); err == nil {
+			t.Errorf("%s: accepted", form)
+		}
+	}
+	tpl, err := DecodeTemplate([]byte(`{"stage":[{"name":"dev","check":{"one_of":["image"]}}]}`))
+	if err == nil && tpl.Problems() == nil {
+		t.Error("a list of checks was accepted")
+	}
+}
+
 func TestSeconds(t *testing.T) {
 	for in, want := range map[string]int64{"1s": 1, "300s": 300, "5m": 300, "2h": 7200, "999999h": 3599996400} {
 		if got, ok := Seconds(in); !ok || got != want {

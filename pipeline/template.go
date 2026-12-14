@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"regexp"
 	"strconv"
-	"strings"
 )
 
 // Problem is one thing wrong with a file. Field is relative to the pipeline
@@ -72,6 +71,7 @@ const imageCheck = "image"
 
 var (
 	durationForm = regexp.MustCompile(`^[1-9][0-9]{0,5}[smh]$`)
+	keyForm      = regexp.MustCompile(`^[a-z_]+$`)
 	nameForm     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	pathForm     = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._/-]*$`)
 )
@@ -93,21 +93,23 @@ func Seconds(duration string) (int64, bool) {
 // to learn whether the template is usable.
 func DecodeTemplate(raw []byte) (Template, error) {
 	var t Template
-	return t, decode(raw, &t)
+	err := decode(raw, &t)
+	return t, err
 }
 
 // DecodeProject reads normalized JSON strictly.
 func DecodeProject(raw []byte) (Project, error) {
 	var p Project
-	return p, decode(raw, &p)
+	err := decode(raw, &p)
+	return p, err
 }
 
 func decode(raw []byte, out any) error {
-	var plain any
-	if err := json.Unmarshal(raw, &plain); err != nil { // refuses trailing data
+	var whole json.RawMessage
+	if err := json.Unmarshal(raw, &whole); err != nil { // refuses trailing data
 		return err
 	}
-	if err := written(plain); err != nil {
+	if err := written(json.NewDecoder(bytes.NewReader(raw))); err != nil {
 		return err
 	}
 	return closed(raw, out)
@@ -125,33 +127,48 @@ func closed(raw []byte, out any) error {
 	return nil
 }
 
-// written refuses what the typed decoder would quietly treat as absent or as
-// another field: null, the empty string and keys in another case.
-func written(v any) error {
-	switch v := v.(type) {
+// written reads one value and refuses what the typed decoder would quietly
+// merge, match to another field or treat as absent: a key written twice, a key
+// in another case, null and the empty string.
+func written(d *json.Decoder) error {
+	token, err := d.Token()
+	if err != nil {
+		return err
+	}
+	switch token {
 	case nil:
 		return errors.New("null is not a value")
-	case string:
-		if v == "" {
-			return errors.New("a value is empty")
-		}
-	case []any:
-		for _, item := range v {
-			if err := written(item); err != nil {
+	case "":
+		return errors.New("a value is empty")
+	case json.Delim('['):
+		for d.More() {
+			if err := written(d); err != nil {
 				return err
 			}
 		}
-	case map[string]any:
-		for key, item := range v {
-			if key != strings.ToLower(key) {
-				return fmt.Errorf("unknown field %q", key)
+		_, err = d.Token()
+	case json.Delim('{'):
+		seen := map[string]bool{}
+		for d.More() {
+			token, err := d.Token()
+			if err != nil {
+				return err
 			}
-			if err := written(item); err != nil {
+			key, _ := token.(string)
+			switch {
+			case !keyForm.MatchString(key):
+				return fmt.Errorf("unknown field %q", key)
+			case seen[key]:
+				return fmt.Errorf("field %q is written twice", key)
+			}
+			seen[key] = true
+			if err := written(d); err != nil {
 				return fmt.Errorf("%s: %w", key, err)
 			}
 		}
+		_, err = d.Token()
 	}
-	return nil
+	return err
 }
 
 type ruleForm struct {
@@ -179,13 +196,14 @@ func (r *Rule) UnmarshalJSON(raw []byte) error {
 	if err := closed(raw, &form); err != nil {
 		return err
 	}
-	forms := 0
-	for _, set := range []bool{form.Min != "" || form.Max != "", len(form.OneOf) > 0, form.Any} {
-		if set {
-			forms++
-		}
+	// Judge the members that are present, as the schema does, not their values.
+	var present map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &present); err != nil {
+		return err
 	}
-	if forms != 1 || (form.Min == "") != (form.Max == "") {
+	limits := len(present) == 2 && form.Min != "" && form.Max != ""
+	single := len(present) == 1 && (len(form.OneOf) > 0 || form.Any)
+	if !limits && !single {
 		return errors.New("expected a value, min and max, one_of, or any = true")
 	}
 	*r = Rule{Min: form.Min, Max: form.Max, OneOf: form.OneOf, Any: form.Any}
@@ -248,6 +266,9 @@ func (r Rule) problem(kind valueKind) string {
 		}
 		return ""
 	case len(r.OneOf) > 0:
+		if kind == checkValue {
+			return fmt.Sprintf("the only check is %q", imageCheck)
+		}
 		seen := map[string]bool{}
 		for _, value := range r.OneOf {
 			if message := kind.invalid(value); message != "" {

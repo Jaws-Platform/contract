@@ -138,7 +138,7 @@ class ServicePipelines(unittest.TestCase):
                         with self.subTest(name):
                             self.assertIn(stage["approval"], hub["approver"])
         key = self.hubs["shared"]["approver"]["platform-owner"]["public_key"]
-        for approver in ({"public_key": "ed25519:AAEC"}, {"public_key": key.removeprefix("ed25519:")}, {},
+        for approver in ({"public_key": "ed25519:AAEC"}, {"public_key": key.replace("Hh8=", "Hh9=")}, {"public_key": key.removeprefix("ed25519:")}, {},
                          {"public_key": key, "private_key": key}):
             with self.subTest(approver):
                 self.assertFalse(self.platform.is_valid(dict(self.hubs["shared"], approver={"platform-owner": approver})))

@@ -10,8 +10,12 @@ import (
 // pipeline the owner bound to the deployment. The result is nil when the
 // project fits. Otherwise it lists every problem: the pipeline's name, the
 // build, the order of the stages, each template stage in the template's order,
-// and then stages the template lacks. The template must have no Problems.
+// and then stages the template lacks. For a template that is itself unusable it
+// lists only the template's Problems, which are the owner's to fix.
 func Fit(name string, t Template, p Project) []Problem {
+	if problems := t.Problems(); problems != nil {
+		return problems
+	}
 	var f fit
 	if p.Pipeline != name {
 		f.add("pipeline", "%q is not the pipeline bound to this deployment, %q", p.Pipeline, name)

@@ -736,7 +736,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "public_key": {"description": "Ed25519 public key that verifies this person's approvals: `ed25519:` and 32 bytes in base64. The private key stays with the person.", "type": "string", "pattern": "^ed25519:[A-Za-z0-9+/]{43}=$"}
+        "public_key": {"description": "Ed25519 public key that verifies this person's approvals: `ed25519:` and 32 bytes in base64. The private key stays with the person.", "type": "string", "pattern": "^ed25519:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$"}
       },
       "required": ["public_key"]
     },

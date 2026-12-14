@@ -3,10 +3,12 @@ package pipeline
 import (
 	"crypto/ed25519"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -96,7 +98,7 @@ func Sign(a Approval, key ed25519.PrivateKey) (Envelope, error) {
 // Verify returns the approval in an envelope that key signed. The caller still
 // compares it with the release, the host and the clock.
 func Verify(e Envelope, key ed25519.PublicKey) (Approval, error) {
-	if len(key) != ed25519.PublicKeySize {
+	if len(key) != ed25519.PublicKeySize || weak(key) {
 		return Approval{}, errors.New("approval: invalid public key")
 	}
 	payload, err := base64.StdEncoding.Strict().DecodeString(e.Payload)
@@ -108,7 +110,7 @@ func Verify(e Envelope, key ed25519.PublicKey) (Approval, error) {
 		return Approval{}, errors.New("approval: invalid signature")
 	}
 	var a Approval
-	if closed(payload, &a) != nil {
+	if decode(payload, &a) != nil {
 		return Approval{}, errors.New("approval: malformed payload")
 	}
 	if err := a.Check(); err != nil {
@@ -126,7 +128,30 @@ func ParsePublicKey(text string) (ed25519.PublicKey, error) {
 	if !ok || err != nil || len(key) != ed25519.PublicKeySize || FormatPublicKey(key) != text {
 		return nil, errors.New(`expected "ed25519:" and a public key of 32 bytes in base64`)
 	}
+	if weak(key) {
+		return nil, errors.New("this public key is weak: anyone can forge its signatures")
+	}
 	return key, nil
+}
+
+// weakKeys are the encodings of the points of small order, without the sign
+// bit. A signature for one can be made without a private key, and crypto/ed25519
+// accepts it. All zeros is also what a forgotten placeholder decodes to.
+var weakKeys = []string{
+	"0000000000000000000000000000000000000000000000000000000000000000",
+	"0100000000000000000000000000000000000000000000000000000000000000",
+	"26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+	"c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+	"ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+	"edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+	"eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+}
+
+// weak expects a key of the right size.
+func weak(key ed25519.PublicKey) bool {
+	unsigned := slices.Clone(key)
+	unsigned[len(unsigned)-1] &^= 0x80
+	return slices.Contains(weakKeys, hex.EncodeToString(unsigned))
 }
 
 // FormatPublicKey writes the form ParsePublicKey reads.

@@ -338,7 +338,7 @@ Every pipeline requires `workload`, and every pipeline except `container-service
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `public_key` | yes | string, matches `^ed25519:[A-Za-z0-9+/]{43}=$` | Ed25519 public key that verifies this person's approvals: `ed25519:` and 32 bytes in base64. The private key stays with the person. |
+| `public_key` | yes | string, matches `^ed25519:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$` | Ed25519 public key that verifies this person's approvals: `ed25519:` and 32 bytes in base64. The private key stays with the person. |
 
 ## service_build
 

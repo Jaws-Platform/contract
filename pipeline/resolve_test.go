@@ -52,6 +52,19 @@ func TestResolveRefusesAnUnusableTemplate(t *testing.T) {
 	}
 }
 
+// Invalid bytes would become U+FFFD in JSON, and two names would share a digest.
+func TestResolveRefusesUnusableNames(t *testing.T) {
+	template := Template{Stages: []TemplateStage{{Name: "prod"}}}
+	for _, bad := range []string{"", "a\xff", "a b", "<&>", "a\n"} {
+		for field, names := range map[string][3]string{"project": {bad, "release", "p"}, "deployment": {"a", bad, "p"}, "pipeline": {"a", "release", bad}} {
+			got, problems := Resolve(names[0], names[1], names[2], template, Project{Pipeline: names[2], Stages: []Stage{{Name: "prod"}}})
+			if len(problems) != 1 || problems[0].Field != "" || !reflect.DeepEqual(got, Resolved{}) {
+				t.Errorf("%s %q: got %+v, %+v", field, bad, got, problems)
+			}
+		}
+	}
+}
+
 func TestResolvedDoesNotShareTheProject(t *testing.T) {
 	template := Template{Stages: []TemplateStage{{Name: "prod"}}}
 	project := Project{Pipeline: "p", Stages: []Stage{{Name: "prod"}}}

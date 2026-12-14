@@ -75,6 +75,16 @@ func TestFitChecksStepsOfMisplacedStages(t *testing.T) {
 	}
 }
 
+// An unusable template is the owner's fault, so none of it is blamed on the
+// project, and it never crashes a reader.
+func TestFitReportsAnUnusableTemplate(t *testing.T) {
+	template := Template{Build: &TemplateBuild{}, Stages: []TemplateStage{{Name: "a", HealthyFor: &Rule{Min: "9m", Max: "5m"}}}}
+	project := Project{Pipeline: "other", Build: &Build{Dockerfile: "Dockerfile", Check: "image"}, Stages: []Stage{{Name: "a", HealthyFor: "1m"}}}
+	if got := Fit("p", template, project); !slices.Equal(got, template.Problems()) || len(got) != 3 {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestFitComparesDurationsByLength(t *testing.T) {
 	for name, rule := range map[string]Rule{"fixed": {Value: "5m"}, "listed": {OneOf: []string{"5m", "10m"}}} {
 		template := Template{Stages: []TemplateStage{{Name: "a", HealthyFor: &rule}}}
