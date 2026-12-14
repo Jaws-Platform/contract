@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS platform · normalized HCL 0.20.0",
+  "title": "JAWS platform · normalized HCL 0.22.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.20.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.22.0"},
     "tooling_account": {"description": "Registered account alias for shared platform tooling.", "$ref": "#/$defs/name"},
     "registries": {
       "type": "array",
@@ -85,6 +85,12 @@
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {"$ref": "#/$defs/alternate_contact"}
+    },
+    "approver": {
+      "description": "People who can approve a service stage, by the name a template uses.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/approver"}
     },
     "managed_group": {
       "description": "Optional groups whose direct membership the platform owner manages in the native IAM Identity Center directory. Other groups can be referenced directly in access blocks.",
@@ -602,14 +608,15 @@
         "cost_center": {"description": "Cost attribution label for the workload.", "type": "string", "minLength": 1},
         "github_environment": {"description": "Protected GitHub environment of the project's registered repository. Only its runs may push images.", "$ref": "#/$defs/name"},
         "profile": {"$ref": "#/$defs/name"},
-        "stages": {
-          "description": "Complete reviewed route. Each workload target must occur once in forward application order and be granted to the project.",
+        "build": {"description": "What the platform's release workflow builds and checks. Omit it when the project builds its own image.", "$ref": "#/$defs/service_build"},
+        "stage": {
+          "description": "Labeled blocks in the order a release runs them. Each label is a workload environment, once each, in the application's order and granted to the project.",
           "type": "array",
           "minItems": 1,
-          "items": {"$ref": "#/$defs/stage"}
+          "items": {"$ref": "#/$defs/service_stage"}
         }
       },
-      "required": ["workload", "project_inputs"],
+      "required": ["workload"],
       "allOf": [
         {
           "if": {"properties": {"workload": {"const": "site-publish"}}},
@@ -700,16 +707,11 @@
         {
           "if": {"properties": {"workload": {"const": "container-service"}}},
           "then": {
-            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "project_inputs", "stages"]},
-            "properties": {
-              "project_inputs": {"items": {"enum": ["dockerfile"]}},
-              "stages": {
-                "prefixItems": [{"$ref": "#/$defs/stage"}],
-                "items": {"properties": {"after_deploy": {"items": {"not": {"required": ["test"]}}}}}
-              }
-            },
-            "required": ["stages"]
-          }
+            "propertyNames": {"enum": ["display_name", "description", "homepage", "icon", "tags", "workload", "build", "stage"]},
+            "properties": {"stage": {"prefixItems": [true], "items": {"not": {"required": ["check"]}}}},
+            "required": ["stage"]
+          },
+          "else": {"required": ["project_inputs"]}
         },
         {
           "if": {"properties": {"workload": {"const": "databricks-workspace"}}},
@@ -730,54 +732,83 @@
         }
       ]
     },
-    "gate": {
+    "approver": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "public_key": {"description": "Ed25519 public key that verifies this person's approvals: `ed25519:` and 32 bytes in base64. The private key stays with the person.", "type": "string", "pattern": "^ed25519:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$"}
+      },
+      "required": ["public_key"]
+    },
+    "service_build": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dockerfile": {"description": "Dockerfiles the project may name. The image is built from the Dockerfile's own directory.", "$ref": "#/$defs/template_path"},
+        "check": {"description": "Run the command the image names in its label before the image is published.", "const": "image"}
+      },
+      "required": ["dockerfile", "check"]
+    },
+    "service_stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"description": "The block's label: a logical workload environment name.", "$ref": "#/$defs/name"},
+        "approval": {"description": "Before the deploy: the approver who must sign this release for this stage.", "$ref": "#/$defs/template_approver"},
+        "check": {"description": "After the deploy: run the image's command in the deployed container. Legal only in the first stage, which is offline.", "const": "image"},
+        "healthy_for": {"description": "Last: how long the new container must keep running without a restart.", "$ref": "#/$defs/template_duration"}
+      },
+      "required": ["name"]
+    },
+    "path": {"description": "A file inside the repository.", "type": "string", "pattern": "^[A-Za-z0-9._][A-Za-z0-9._/-]*$", "not": {"pattern": "(^|/)\\.{0,2}(/|$)"}},
+    "duration": {"description": "A whole number of seconds, minutes or hours.", "type": "string", "pattern": "^[1-9][0-9]{0,5}(s|m|h)$"},
+    "template_path": {
       "oneOf": [
+        {"description": "A literal. The project must write exactly this path.", "$ref": "#/$defs/path"},
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {"healthy_for": {"description": "Required period of observed health.", "type": "string", "pattern": "^[1-9][0-9]*(s|m|h)$"}},
-          "required": ["healthy_for"]
+          "properties": {"any": {"description": "The project may name any file inside its repository.", "const": true}},
+          "required": ["any"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {"approval": {"description": "Approver required to pass the gate.", "$ref": "#/$defs/name"}},
-          "required": ["approval"]
-        },
+          "properties": {"one_of": {"description": "The project must write one of these.", "type": "array", "items": {"$ref": "#/$defs/path"}, "minItems": 1, "uniqueItems": true}},
+          "required": ["one_of"]
+        }
+      ]
+    },
+    "template_approver": {
+      "oneOf": [
+        {"description": "A literal. The project must write exactly this approver.", "$ref": "#/$defs/name"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"one_of": {"description": "The project must write one of these.", "type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "uniqueItems": true}},
+          "required": ["one_of"]
+        }
+      ]
+    },
+    "template_duration": {
+      "oneOf": [
+        {"description": "A literal. The project must write a duration of this length.", "$ref": "#/$defs/duration"},
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "verified_evaluation": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "producer": {"description": "Project and job that produce evaluation evidence.", "type": "string", "minLength": 1},
-                "baseline": {"description": "Baseline against which the evaluation must be verified.", "const": "current-champion"},
-                "reuse": {"description": "Rule for reusing prior evaluation evidence.", "const": "exact-match"}
-              },
-              "required": ["producer", "baseline", "reuse"]
-            }
+            "min": {"description": "Shortest duration the project may write.", "$ref": "#/$defs/duration"},
+            "max": {"description": "Longest duration the project may write.", "$ref": "#/$defs/duration"}
           },
-          "required": ["verified_evaluation"]
+          "required": ["min", "max"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {"test": {"description": "Check named by the release image. Legal only after the first stage's deploy.", "const": "image.check"}},
-          "required": ["test"]
+          "properties": {"one_of": {"description": "The project must write one of these.", "type": "array", "items": {"$ref": "#/$defs/duration"}, "minItems": 1, "uniqueItems": true}},
+          "required": ["one_of"]
         }
       ]
-    },
-    "stage": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "target": {"description": "Logical workload environment name.", "$ref": "#/$defs/name"},
-        "before_deploy": {"description": "Ordered gates evaluated before deployment to this target. Cannot hold a `test` gate.", "type": "array", "items": {"$ref": "#/$defs/gate", "not": {"required": ["test"]}}, "minItems": 1},
-        "after_deploy": {"description": "Ordered gates evaluated after deployment to this target.", "type": "array", "items": {"$ref": "#/$defs/gate"}, "minItems": 1}
-      },
-      "required": ["target"]
     }
   }
 }

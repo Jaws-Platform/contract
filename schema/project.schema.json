@@ -1,16 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JAWS project · normalized HCL 0.20.0",
+  "title": "JAWS project · normalized HCL 0.22.0",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.20.0"},
+    "contract_version": {"description": "Version of the shared platform and project interface.", "const": "0.22.0"},
     "project": {"description": "Project ID assigned by the application owner.", "$ref": "#/$defs/name"},
     "deployment": {
       "description": "Named operation that updates an enrolled target.",
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/name"},
-      "additionalProperties": {"$ref": "#/$defs/operation"}
+      "additionalProperties": {"$ref": "#/$defs/deployment"}
     },
     "job": {
       "description": "Named operation that runs bounded work.",
@@ -64,6 +64,44 @@
           }
         }
       }
-    }
+    },
+    "deployment": {
+      "oneOf": [
+        {"description": "Use this form for a site or workspace.", "$ref": "#/$defs/operation"},
+        {
+          "description": "Use this form for a service. It writes out the pipeline the owner bound to this deployment.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pipeline": {"description": "Name of the pipeline the owner bound to this deployment. The platform checks it, and it selects nothing.", "$ref": "#/$defs/name"},
+            "build": {"description": "What the platform's release workflow builds and checks. Written when the template has it.", "$ref": "#/$defs/service_build"},
+            "stage": {"description": "Labeled blocks in the template's order.", "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/service_stage"}}
+          },
+          "required": ["pipeline", "stage"]
+        }
+      ]
+    },
+    "service_build": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dockerfile": {"description": "The Dockerfile. The image is built from its own directory.", "$ref": "#/$defs/path"},
+        "check": {"description": "Run the command the image names in its label before the image is published.", "const": "image"}
+      },
+      "required": ["dockerfile", "check"]
+    },
+    "service_stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"description": "The block's label: a logical workload environment name.", "$ref": "#/$defs/name"},
+        "approval": {"description": "Before the deploy: the approver who must sign this release for this stage.", "$ref": "#/$defs/name"},
+        "check": {"description": "After the deploy: run the image's command in the deployed container.", "const": "image"},
+        "healthy_for": {"description": "Last: how long the new container must keep running without a restart.", "$ref": "#/$defs/duration"}
+      },
+      "required": ["name"]
+    },
+    "path": {"description": "A file inside the repository.", "type": "string", "pattern": "^[A-Za-z0-9._][A-Za-z0-9._/-]*$", "not": {"pattern": "(^|/)\\.{0,2}(/|$)"}},
+    "duration": {"description": "A whole number of seconds, minutes or hours.", "type": "string", "pattern": "^[1-9][0-9]{0,5}(s|m|h)$"}
   }
 }

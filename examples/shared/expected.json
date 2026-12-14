@@ -46,33 +46,25 @@
   "routes": {
     "catalog-api/release": [
       {
-        "target": "dev",
+        "name": "dev",
         "account_alias": "shared-development",
-        "after_deploy": [
-          {
-            "test": "image.check"
-          }
-        ]
+        "check": "image"
       },
       {
-        "target": "prod",
+        "name": "prod",
         "account_alias": "catalog-production",
-        "before_deploy": [
-          {
-            "approval": "platform-owner"
-          }
-        ]
+        "approval": "platform-owner",
+        "healthy_for": {
+          "min": "5m",
+          "max": "30m"
+        }
       }
     ],
     "search-api/release": [
       {
-        "target": "dev",
+        "name": "dev",
         "account_alias": "shared-development",
-        "after_deploy": [
-          {
-            "test": "image.check"
-          }
-        ]
+        "check": "image"
       }
     ]
   }

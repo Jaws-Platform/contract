@@ -1,4 +1,4 @@
-contract_version = "0.20.0"
+contract_version = "0.22.0"
 project          = "gateway"
 
 resource "gateway" {

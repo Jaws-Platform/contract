@@ -1,5 +1,5 @@
 # Researcher's .jaws/project.hcl
-contract_version = "0.20.0"
+contract_version = "0.22.0"
 project          = "rook"
 
 job "qualify" {

@@ -9,7 +9,7 @@ Account contacts belong to the platform owner. Project HCL cannot set contact re
 For a platform upgrading from 0.14.0, update your version to 0.15.0 together with the owner. Project declarations need no other change, and they stay literal: expressions are a platform feature. An application-bound project uses the same repository syntax as a standalone project. The owner controls its AWS region and available environments. [Application example](../examples/applications/project.hcl) · [Migration guide](../README.md#upgrade-from-0140)
 
 
-For 0.16.0 through 0.20.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. See the [application migration guide](platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
+From 0.16.0, keep the assigned project ID and literal values. From 0.22.0 a service deployment [writes out its pipeline](#write-out-a-service-pipeline) in place of `inputs`. Other deployments and jobs are unchanged. Update the header with your platform owner. See the [application migration guide](platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
 
 ## Request a private bucket
 
@@ -83,15 +83,53 @@ deployment "release-status" {}
 ```
 <!-- end example -->
 
-That example uses Contract 0.15.0. From 0.19.0 a service has no `acceptance_test` input.
+That example uses Contract 0.15.0. From 0.22.0 a service deployment writes out its pipeline, as below.
 
-When the owner's service pipeline delegates the image build, name your Dockerfile. The platform builds one linux/amd64 image from its directory, runs the check that the image names, and publishes only an image that passed. [Shared example](../examples/shared/requests/catalog-api.hcl) · [Platform guide](platform.md#delegate-the-image-build)
+## Write out a service pipeline
 
+A service deployment shows the whole pipeline it runs: the build, each stage, and the values you chose. Your platform owner wrote the same pipeline as a template with limits. [Platform side](platform.md#define-a-service-pipeline)
+
+<!-- example: shared/requests/catalog-api.hcl -->
 ```hcl
+contract_version = "0.22.0"
+project          = "catalog-api"
+
 deployment "release" {
-  inputs = { dockerfile = "Dockerfile" }
+  pipeline = "service-release"
+
+  build {
+    dockerfile = "Dockerfile"
+    check      = "image" # the command named in the image's label
+  }
+
+  stage "dev" {
+    check = "image" # the same command, in the deployed container
+  }
+
+  stage "prod" {
+    approval    = "platform-owner" # before the deploy
+    healthy_for = "5m"             # after the deploy
+  }
 }
 ```
+<!-- end example -->
+
+Every stage deploys. Around the deploy the steps run in one fixed order: approval, deploy, check, healthy_for. The file fits when:
+
+1. `pipeline` is the name the owner bound to this deployment. It is checked, and it selects nothing.
+2. The stages are the template's stages, in the template's order.
+3. Every step and value in the template is written. There are no defaults.
+4. Nothing is written that the template lacks.
+5. Every value is inside its limit.
+
+No released component makes this check yet. A reader that does names the field and the template's rule, as in these messages. [All shared cases](../examples/pipelines/cases.json)
+
+```text
+stage.prod.healthy_for: "2m" is below the template's range, 5m to 30m
+stage.prod: missing step "approval"; the template requires "platform-owner"
+```
+
+Your owner can publish your template for you to keep beside this file as `.jaws/pipeline.hcl`. It shows your limits and lets your CI reject a bad value early. It grants nothing. Once a Beacon release that runs pipelines is installed, Beacon checks each release against the owner's template. [Published copy](../examples/shared/requests/catalog-api.pipeline.hcl)
 
 The check is one command that knows your service. Name it in the Dockerfile and exit nonzero when something is wrong. The platform handles isolation, time limits and records. [Image checks](image-check.md)
 
@@ -99,9 +137,11 @@ The check is one command that knows your service. Name it in the Dockerfile and 
 LABEL io.github.jaws-platform.check.v1='["/app/check","--offline"]'
 ```
 
-When a declaration is rejected, check the repository’s project registration, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Projects](../examples/platform/registries/projects.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
+## When a declaration is rejected
 
-When upgrading from 0.5.0 or 0.6.0 to 0.7.0, compare each old job or deployment `uses` value with the owner's new grant before removing that field. Preserve resource `uses` and coordinate any resource environment rename with the owner. The owner sets the entire release route and its gates on the pipeline. A project cannot request selected stages in `inputs`. The candidate 0.8.0 adds workforce grants to the platform interface. A 0.7.0 project updates its version field when its platform adopts a compatible consumer. [Upgrade guide](../README.md#upgrade-from-070)
+Check the repository’s project registration, the referenced pipeline’s workload kind and its delegated input names and values. The schema describes the structure of `inputs`. The chosen pipeline determines which entries the project must supply. [Projects](../examples/platform/registries/projects.hcl) · [Pipelines](../examples/platform/registries/pipelines.hcl) · [Project field reference](reference/project.md)
+
+When upgrading from 0.5.0 or 0.6.0 to 0.7.0, compare each old job or deployment `uses` value with the owner's new grant before removing that field. Preserve resource `uses` and coordinate any resource environment rename with the owner. The owner sets the entire release route and its gates on the pipeline. A project cannot add, skip or reorder stages. The candidate 0.8.0 adds workforce grants to the platform interface. A 0.7.0 project updates its version field when its platform adopts a compatible consumer. [Upgrade guide](../README.md#upgrade-from-070)
 
 
 ## Request managed public hosting
@@ -156,7 +196,7 @@ Request the repository first, then name it in the publish job. The gateway team 
 
 <!-- example: images/requests/gateway.hcl -->
 ```hcl
-contract_version = "0.20.0"
+contract_version = "0.22.0"
 project          = "gateway"
 
 resource "gateway" {

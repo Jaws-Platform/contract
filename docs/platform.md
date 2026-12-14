@@ -1,8 +1,51 @@
 # Platform guide
 
-Contract 0.20.0 adds [GPU training and restore qualification](gpu.md). To adopt it, update the platform and project headers together. When upgrading from 0.19.0, existing workloads need no other changes.
+Contract 0.22.0 writes a service pipeline as a [template with limits](#define-a-service-pipeline), and each project writes out the pipeline it runs. No released Core reads 0.22.0 yet, so stay on your current version until one does. To adopt it, update the platform and project headers together. Only `container-service` pipelines and their projects need other changes.
 
 Keep the [owner entry](../templates/owner/.jaws/platform.hcl) at `.jaws/platform.hcl` in the protected owner repository. Load only named sibling registries under `.jaws/registries/`. [Layout and migration](../templates/README.md)
+
+## Upgrade from 0.20.0
+
+**Wait for a Core release that reads 0.22.0. None does yet.** No declaration version 0.21.0 exists. When Core is ready, update both declaration headers to 0.22.0 together. Only `container-service` pipelines and their deployments change. Other declarations need the header alone.
+
+1. In the platform, replace `project_inputs` and `stages` on each service pipeline with a `build` block and one `stage` block per target. `verified_evaluation` has no replacement: no released component read it.
+2. Declare each approver in `registries/identities.hcl`, with the public key that verifies their signature.
+3. In each project, replace `inputs` with the pipeline's name, its `build` and its stages.
+
+```hcl
+# 0.20.0
+pipeline "service-release" {
+  workload       = "container-service"
+  project_inputs = ["dockerfile"]
+  stages = [
+    { target = "dev", after_deploy = [{ test = "image.check" }] },
+    { target = "prod", before_deploy = [{ approval = "platform-owner" }], after_deploy = [{ healthy_for = "5m" }] },
+  ]
+}
+
+# 0.22.0, with the same values fixed for every project
+pipeline "service-release" {
+  workload = "container-service"
+
+  build {
+    dockerfile = { any = true }
+    check      = "image"
+  }
+
+  stage "dev" {
+    check = "image"
+  }
+
+  stage "prod" {
+    approval    = "platform-owner"
+    healthy_for = "5m"
+  }
+}
+```
+
+## Upgrade from 0.19.0
+
+Update both declaration headers to 0.20.0 together. Nothing else changes. The release adds [GPU training and restore qualification](gpu.md).
 
 ## Upgrade from 0.18.0
 
@@ -15,7 +58,7 @@ Update both declaration headers to 0.19.0 together. Only `container-service` pip
 
 ## Upgrade from 0.17.0
 
-Update both declaration headers to 0.18.0 together. Nothing else changes. A `container-service` pipeline may delegate `dockerfile`, so a project can hand its image build to the platform's release workflow. See [Delegate the image build](#delegate-the-image-build).
+Update both declaration headers to 0.18.0 together. Nothing else changes. A `container-service` pipeline may delegate `dockerfile`, so a project can hand its image build to the platform's release workflow. From 0.22.0 a service pipeline does this with its [`build` block](#define-a-service-pipeline).
 
 ## Upgrade from 0.16.0
 
@@ -227,7 +270,7 @@ pipeline "api-release" {
 ```
 <!-- end example -->
 
-This example uses Contract 0.15.0. From 0.19.0 a service pipeline has no `acceptance_test` input, and its gate is [`image.check`](image-check.md).
+This example uses Contract 0.15.0. From 0.22.0 a service pipeline is a [template](#define-a-service-pipeline), and the image names its [check](image-check.md).
 
 The reader evaluates every expression first and then applies the schema and the cross-registry checks to the result, exactly as for literal values. These rules keep the result reviewable:
 
@@ -238,31 +281,73 @@ The reader evaluates every expression first and then applies the schema and the 
 - Written block labels, `contract_version` and `registries` stay literal. Only `labels` in a `dynamic` block computes a label. Project declarations stay literal.
 - A refactor that evaluates to the same values is the same declaration. Compare the normalized output before and after to review one.
 
-## Delegate the image build
+## Define a service pipeline
 
-Delegate `dockerfile` when the platform's release workflow should build and check the image. The project then keeps a Dockerfile, and the image names its own check. [Shared example](../examples/shared/registries/pipelines.hcl) · [Image checks](image-check.md)
+A service pipeline is a template. You write its stages, the steps in each, and either a value or a limit for everything a project writes. Each project then writes the same pipeline out with its own values, and the platform refuses one that does not fit. Two projects can use one template with different values. [Project side](project.md#write-out-a-service-pipeline)
 
+<!-- example: shared/registries/pipelines.hcl -->
 ```hcl
 pipeline "service-release" {
-  workload       = "container-service"
-  project_inputs = ["dockerfile"]
-  stages = [
-    { target = "dev", after_deploy = [{ test = "image.check" }] },
-    { target = "prod", before_deploy = [{ approval = "platform-owner" }] },
-  ]
+  workload = "container-service"
+
+  build {
+    dockerfile = { any = true }
+    check      = "image"
+  }
+
+  stage "dev" {
+    check = "image"
+  }
+
+  stage "prod" {
+    approval    = "platform-owner"
+    healthy_for = { min = "5m", max = "30m" }
+  }
+}
+
+# This project builds its own image, so the template has no build block.
+pipeline "development-only" {
+  workload = "container-service"
+
+  stage "dev" {
+    check = "image"
+  }
 }
 ```
+<!-- end example -->
 
-| Declaration | Platform behavior |
+| You write | A project must write |
 | --- | --- |
-| `dockerfile` input | Builds one linux/amd64 OCI image from the Dockerfile's directory, then runs the image's check before publication. A missing label or a failed check stops the release. |
-| `test = "image.check"` gate | The stage's host runs the same check in the deployed container. The stage holds when it fails, until the owner restores an image that passes. |
+| A value, such as `"image"` | That value. Durations compare by length, so `"300s"` matches `"5m"` |
+| `{ min = "5m", max = "30m" }`, for `healthy_for` | A duration from 5 to 30 minutes, both ends included |
+| `{ one_of = ["5m", "10m"] }` | One of those values |
+| `{ any = true }`, for `dockerfile` | Any file inside its repository |
 
-The gate is legal only in `after_deploy` of the first stage. That stage runs offline with no live secret, so its host can execute a project command safely. A later stage runs no project command.
+Every stage deploys. The other steps run around the deploy in one fixed order, whatever order you write them in: **approval, deploy, check, healthy_for**. The order of the stages is the order you write.
 
-Without `dockerfile` the project builds its own image and publishes it with the CI action. The gate still applies, so that image also names its check. A pipeline can use `project_inputs = []`.
+| Declaration | Meaning |
+| --- | --- |
+| `build` | The release workflow builds one linux/amd64 image from the Dockerfile's directory and runs the [check the image names](image-check.md) before publication. Omit the block when projects build their own images |
+| `approval` | The named approver signs this release for this stage before anything changes there |
+| `check` | The stage's host runs the image's check in the deployed container. Legal only in the first stage, which runs offline with no live secret. A later stage runs no project command |
+| `healthy_for` | The new container keeps running, with no restart, for this long. It does not show that the service does its job |
 
-A declared gate does not enforce itself. No released component reads `stages` while a release runs. A gate holds because the owner enrolled the stage's host, approval and bake to match the reviewed route. Keep the two in step.
+Declare each approver once. The public key verifies their signatures, and the private key stays with the person.
+
+<!-- example: shared/registries/identities.hcl -->
+```hcl
+# A fictional public key. The private half never enters this repository.
+approver "platform-owner" {
+  public_key = "ed25519:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+}
+```
+<!-- end example -->
+
+A range with `min` above `max` or a stage declared twice makes the template unusable. A reader reports that to you and not to each project. An approval must name a declared approver. The schema cannot check that, so the Core release that reads 0.22.0 will.
+
+**A template does not enforce itself yet.** No released component reads its `build` block, checks that a project fits it, or reads its stages while a release runs. Until a Beacon release that runs pipelines is installed, a step holds only because you enrolled the host, the approval and the healthy period to match. Keep the two in step until then.
+
+Projects cannot read your repository. Give each one a copy of its template, holding only the `pipeline` block, so that its CI can check a change early. [Published copy](../examples/shared/requests/catalog-api.pipeline.hcl)
 
 ## Group projects into applications
 
@@ -683,11 +768,11 @@ profile "gpu-small" {
 
 The `model-training` pipeline includes `gpu-small` in `allowed_profiles` and exposes `profile` in `project_inputs`. It also fixes the readable dataset and writable model location. The project chooses from those grants. [Training pipeline](../examples/platform/registries/pipelines.hcl)
 
-For the same repository, `api-release` specifies dev, the project's acceptance test, 15 minutes of observed health and approval before production. The `forecast` enrollment binds the two stage labels to different accounts and registers the image source. [Release stages](../examples/platform/registries/pipelines.hcl) · [Environment bindings](../examples/platform/registries/projects.hcl)
+That example uses Contract 0.15.0. From 0.22.0, write a service as a [template](#define-a-service-pipeline). For the same repository, `api-release` specifies dev, the project's acceptance test, 15 minutes of observed health and approval before production. The `forecast` enrollment binds the two stage labels to different accounts and registers the image source. [Release stages](../examples/platform/registries/pipelines.hcl) · [Environment bindings](../examples/platform/registries/projects.hcl)
 
-Set the complete service route in the ordered `stages` list. A dev experiment or production-only service has one target. Multi-stage routes run forward and end in prod. A three-account service uses dev, stage and prod, with each test, bake or approval attached to its target. The project may supply the delegated acceptance test. Admission and execution must separately verify the service target grant, bind the full route and its policy revision to one submitted digest and check prerequisites before changing each account. Schema conformance demonstrates the policy declaration. It grants no execution authority.
+Set the complete service route in the pipeline's stages, in order. A dev experiment or production-only service has one target. Multi-stage routes run forward and end in prod. A three-account service uses dev, stage and prod, with each step in its own stage. Admission and execution must separately verify the service target grant, bind the full route and its policy revision to one submitted digest and check prerequisites before changing each account. Schema conformance demonstrates the policy declaration. It grants no execution authority.
 
-Look up each registry field, conditional pipeline requirement and gate form in the [platform field reference](reference/platform.md).
+Look up each registry field, conditional pipeline requirement and template form in the [platform field reference](reference/platform.md).
 
 
 ## Grant managed public hosting
@@ -716,7 +801,7 @@ Register an `image-repository` offering for each visibility you allow. A `public
 
 <!-- example: images/platform.hcl -->
 ```hcl
-contract_version = "0.20.0"
+contract_version = "0.22.0"
 tooling_account  = "tools"
 registries       = ["environments", "accounts", "applications"]
 

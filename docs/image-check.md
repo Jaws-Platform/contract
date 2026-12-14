@@ -2,7 +2,7 @@
 
 A service team knows one thing the platform cannot: how to tell that its own service works. A container image names that test as one command in a label. The platform runs the command inside the image, reads its exit code and writes the record. The repository needs no script that drives containers or validates deployment receipts.
 
-This page is the specification. A release workflow, a host adapter or another CI system can implement it. [Delegate the image build](platform.md#delegate-the-image-build) shows the owner's side.
+This page is the specification. A release workflow, a host adapter or another CI system can implement it. `check = "image"` in a [service pipeline](platform.md#define-a-service-pipeline) asks for it, at build and in the first stage.
 
 ## Name the check
 

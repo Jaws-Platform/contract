@@ -9,9 +9,9 @@
 The JAWS contract defines two HCL interfaces that share one version. A platform owner grants named operations and resource offerings to enrolled repositories. A project team uses its grants to submit deployments and jobs or request private storage and managed public hosting. The platform owner can declare workforce access, native directory group rosters and desired AWS account contacts. Account contact preview and apply require a supporting owner-operated executor.
 
 
-Contract 0.20.0 adds [GPU training and restore qualification](docs/gpu.md). To adopt it, update the platform and project headers together. When upgrading from 0.19.0, existing workloads need no other changes.
+Contract 0.22.0 writes a service pipeline as a [template with limits](docs/platform.md#define-a-service-pipeline), and each project [writes out the pipeline it runs](docs/project.md#write-out-a-service-pipeline). No released Core reads 0.22.0 yet, so stay on your current version until one does. To adopt it, update the platform and project headers together. Only service pipelines and their projects need [other changes](docs/platform.md#upgrade-from-0200).
 
-For 0.16.0 through 0.20.0, keep the assigned project ID and literal inputs. Update the header with your platform owner. 0.17.0 adds [image repositories and the `publish-image` workload](docs/platform.md#offer-image-repositories-and-publishing). 0.18.0 lets a service pipeline [delegate the image build](docs/platform.md#delegate-the-image-build) with `dockerfile`. 0.19.0 replaces project smoke and acceptance scripts with one [check that the image names](docs/image-check.md). See the [application migration guide](docs/platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
+From 0.16.0, keep the assigned project ID and literal values. Update the header with your platform owner. 0.17.0 adds [image repositories and the `publish-image` workload](docs/platform.md#offer-image-repositories-and-publishing). 0.18.0 lets a service pipeline delegate the image build. 0.19.0 replaces project smoke and acceptance scripts with one [check that the image names](docs/image-check.md). 0.20.0 adds [GPU training and restore qualification](docs/gpu.md). See the [application migration guide](docs/platform.md#upgrade-from-0150) for current examples. Older examples retain their original version.
 
 ## Repository layout
 
@@ -45,7 +45,7 @@ The owner grants the operation under `application "publishing"` with `placement 
 
 | Registry | What the platform owner sets |
 | --- | --- |
-| [Pipelines](examples/platform/registries/pipelines.hcl) | Each `pipeline` selects a built-in `workload`, lists delegated `project_inputs` and defines policy such as release gates. |
+| [Pipelines](examples/platform/registries/pipelines.hcl) | Each `pipeline` selects a built-in `workload` and lists delegated `project_inputs`. A service pipeline is a [template](examples/shared/registries/pipelines.hcl) of stages, steps and limits. |
 | [Environments](examples/custom/registries/environments.hcl) | Stable logical names with workload, tooling or management kind. |
 | [Applications](examples/shared/registries/applications.hcl) | Applications own the globally unique project entries. Each regional application orders active account references. Each project explicitly selects its permitted environment references and receives independent grants. |
 | [Infrastructure](examples/platform/registries/infrastructure.hcl) | Each `infrastructure` names an offering. S3 offerings fix private visibility, versioning and retention. A static-site offering names its private origin offering. |
@@ -54,7 +54,7 @@ The owner grants the operation under `application "publishing"` with `placement 
 | [Accounts](examples/shared/registries/accounts.hcl) | Each `account` binds one physical ID and one required environment reference. An optional nested `access` block grants people or groups a permission set on that account. The examples use fictional IDs. |
 | [Organizations](examples/platform/registries/organizations.hcl) | Place accounts in OUs and declare inherited `access` at the organization or OU level. |
 | [Contacts](examples/platform/registries/contacts.hcl) | Declare reusable primary and alternate records for organization defaults, OU defaults and account overrides. |
-| [Identities](examples/platform/registries/identities.hcl) | Optionally declare a native `managed_group` and its direct member usernames. Directory-owned groups can be used without a declaration. |
+| [Identities](examples/platform/registries/identities.hcl) | Optionally declare a native `managed_group` and its direct member usernames. Directory-owned groups can be used without a declaration. Each `approver` holds the public key that verifies a person's release approvals. |
 
 The platform entry file loads each named registry from `registries/<name>.hcl` relative to itself. Each file contains its registry’s block kinds. The `contacts` registry carries both `primary_contact` and `alternate_contact`. A small platform can declare other registry kinds inline when it omits their registry from the list. Labels resolve across the complete platform. A project file declares its own resources and operations. [Platform entry file](examples/platform/platform.hcl)
 

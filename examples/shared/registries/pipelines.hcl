@@ -1,14 +1,26 @@
 pipeline "service-release" {
-  workload       = "container-service"
-  project_inputs = ["dockerfile"]
-  stages = [
-    { target = "dev", after_deploy = [{ test = "image.check" }] },
-    { target = "prod", before_deploy = [{ approval = "platform-owner" }] },
-  ]
+  workload = "container-service"
+
+  build {
+    dockerfile = { any = true }
+    check      = "image"
+  }
+
+  stage "dev" {
+    check = "image"
+  }
+
+  stage "prod" {
+    approval    = "platform-owner"
+    healthy_for = { min = "5m", max = "30m" }
+  }
 }
 
+# This project builds its own image, so the template has no build block.
 pipeline "development-only" {
-  workload       = "container-service"
-  project_inputs = []
-  stages         = [{ target = "dev", after_deploy = [{ test = "image.check" }] }]
+  workload = "container-service"
+
+  stage "dev" {
+    check = "image"
+  }
 }

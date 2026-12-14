@@ -1,14 +1,14 @@
 # Platform field reference
 
-Contract 0.20.0. Generated from the [platform schema](../../schema/platform.schema.json).
+Contract 0.22.0. Generated from the [platform schema](../../schema/platform.schema.json).
 
-Named HCL blocks appear as maps keyed by their label. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
+Named HCL blocks appear as maps keyed by their label, except `stage` blocks, which are a list in written order with each label as `name`. Required fields apply within their containing object. The platform and project guides explain the checks that span declarations.
 
 ## Top-level fields
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `contract_version` | yes | `"0.20.0"` | Version of the shared platform and project interface. |
+| `contract_version` | yes | `"0.22.0"` | Version of the shared platform and project interface. |
 | `tooling_account` | no | [name](#name) | Registered account alias for shared platform tooling. |
 | `registries` | no | list of one of `accounts`, `organizations`, `identities`, `contacts`, `pipelines`, `profiles`, `sites`, `applications`, `environments`, `infrastructure`, distinct items | Each name loads the matching registries/<name>.hcl file from the platform checkout. |
 | `account` | no | map from [name](#name) to object |  |
@@ -27,6 +27,7 @@ Named HCL blocks appear as maps keyed by their label. Required fields apply with
 | `organization` | no | map from [name](#name) to [organization_scope](#organization_scope) | One locally named, verified AWS organization. Grants here cover all its active, registered member accounts. |
 | `primary_contact` | no | map from [name](#name) to [primary_contact](#primary_contact) | Reusable primary records declared as named blocks in contacts.hcl. |
 | `alternate_contact` | no | map from [name](#name) to [alternate_contact](#alternate_contact) | Reusable alternate records declared as named blocks in contacts.hcl. |
+| `approver` | no | map from [name](#name) to [approver](#approver) | People who can approve a service stage, by the name a template uses. |
 | `managed_group` | no | map from [name](#name) to [managed_group](#managed_group) | Optional groups whose direct membership the platform owner manages in the native IAM Identity Center directory. Other groups can be referenced directly in access blocks. |
 | `profile` | no | map from [name](#name) to [profile](#profile) |  |
 | `pipeline` | no | map from [name](#name) to [pipeline](#pipeline) |  |
@@ -290,7 +291,7 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `icon` | no | [icon](#icon) |  |
 | `tags` | no | [tags](#tags) |  |
 | `workload` | yes | one of `site-publish`, `private-site`, `private-mirror`, `dataset-import`, `run-publication`, `cpu-job`, `cpu-evaluation`, `gpu-training`, `restore-qualification`, `container-service`, `databricks-workspace`, `publish-image` | Built-in behavior selected for the pipeline. |
-| `project_inputs` | yes | list of [name](#name), distinct items | Input names the project must supply when using this pipeline. |
+| `project_inputs` | no | list of [name](#name), distinct items | Input names the project must supply when using this pipeline. |
 | `submission_inputs` | no | list of one of `profile`, `image_digest`, `snapshot`, `config`, distinct items | Required inputs selected for one immutable GPU request. |
 | `optional_submission_inputs` | no | list of one of `wall_time`, `gpu_time`, `retries`, distinct items | Delegated per-campaign limits. Omission inherits the selected profile ceiling. Only Spot accepts retries. |
 | `environment` | no | [name](#name) | Typed workload environment reference in the enrolled application. |
@@ -311,11 +312,12 @@ Direct hosting grant. The paired S3 grant carries dependency permissions.
 | `cost_center` | no | string, min length `1` | Cost attribution label for the workload. |
 | `github_environment` | no | [name](#name) | Protected GitHub environment of the project's registered repository. Only its runs may push images. |
 | `profile` | no | [name](#name) |  |
-| `stages` | no | list of [stage](#stage), min items `1` | Complete reviewed route. Each workload target must occur once in forward application order and be granted to the project. |
+| `build` | no | [service_build](#service_build) | What the platform's release workflow builds and checks. Omit it when the project builds its own image. |
+| `stage` | no | list of [service_stage](#service_stage), min items `1` | Labeled blocks in the order a release runs them. Each label is a workload environment, once each, in the application's order and granted to the project. |
 
 ### Fields by workload
 
-Every pipeline requires `workload` and `project_inputs`. The table lists the extra fields permitted for each workload. The project supplies `project_inputs` in HCL. A GPU request supplies `submission_inputs` at preview and may omit `optional_submission_inputs`. See the [managed GPU requirements](../gpu.md).
+Every pipeline requires `workload`, and every pipeline except `container-service` requires `project_inputs`. The table lists the extra fields permitted for each workload. The project supplies `project_inputs` in HCL. A GPU request supplies `submission_inputs` at preview and may omit `optional_submission_inputs`. See the [managed GPU requirements](../gpu.md).
 
 | Workload | Other required fields | Other optional fields | Allowed project inputs |
 | --- | --- | --- | --- |
@@ -328,43 +330,79 @@ Every pipeline requires `workload` and `project_inputs`. The table lists the ext
 | `cpu-evaluation` | `profile`, `evaluation` | `display_name`, `description`, `homepage`, `icon`, `tags` | `entrypoint`, `settings`, `openings` |
 | `gpu-training` | `allowed_profiles`, `reads`, `writes`, `resume` | `display_name`, `description`, `homepage`, `icon`, `tags`, `submission_inputs`, `optional_submission_inputs`, `environment`, `checkpoints`, `qualification_job` | `entrypoint`, `profile`, `dataset`, `output` |
 | `restore-qualification` | `submission_inputs`, `environment`, `profile`, `max_wall_seconds`, `max_gpu_seconds`, `writes`, `restore_issuer` | `display_name`, `description`, `homepage`, `icon`, `tags` | `restore_test`, `fixture` |
-| `container-service` | `stages` | `display_name`, `description`, `homepage`, `icon`, `tags` | `dockerfile` |
+| `container-service` | `stage` | `display_name`, `description`, `homepage`, `icon`, `tags`, `build` | — |
 | `databricks-workspace` | `reads`, `cost_center` | `display_name`, `description`, `homepage`, `icon`, `tags` | `reads` |
 | `publish-image` | `github_environment` | `display_name`, `description`, `homepage`, `icon`, `tags` | exactly `["repository"]` |
 
-## gate
-
-Choose this form for `healthy_for`.
+## approver
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `healthy_for` | yes | string, matches `^[1-9][0-9]*(s\|m\|h)$` | Required period of observed health. |
+| `public_key` | yes | string, matches `^ed25519:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$` | Ed25519 public key that verifies this person's approvals: `ed25519:` and 32 bytes in base64. The private key stays with the person. |
 
-Choose this form for `approval`.
-
-| Field | Required | Value | Description |
-| --- | --- | --- | --- |
-| `approval` | yes | [name](#name) | Approver required to pass the gate. |
-
-Choose this form for `verified_evaluation`.
+## service_build
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `verified_evaluation` | yes | object |  |
-| `verified_evaluation.producer` | yes | string, min length `1` | Project and job that produce evaluation evidence. |
-| `verified_evaluation.baseline` | yes | `"current-champion"` | Baseline against which the evaluation must be verified. |
-| `verified_evaluation.reuse` | yes | `"exact-match"` | Rule for reusing prior evaluation evidence. |
+| `dockerfile` | yes | [template_path](#template_path) | Dockerfiles the project may name. The image is built from the Dockerfile's own directory. |
+| `check` | yes | `"image"` | Run the command the image names in its label before the image is published. |
 
-Choose this form for `test`.
+## service_stage
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `test` | yes | `"image.check"` | Check named by the release image. Legal only after the first stage's deploy. |
+| `name` | yes | [name](#name) | The block's label: a logical workload environment name. |
+| `approval` | no | [template_approver](#template_approver) | Before the deploy: the approver who must sign this release for this stage. |
+| `check` | no | `"image"` | After the deploy: run the image's command in the deployed container. Legal only in the first stage, which is offline. |
+| `healthy_for` | no | [template_duration](#template_duration) | Last: how long the new container must keep running without a restart. |
 
-## stage
+## path
+
+A file inside the repository.
+
+## duration
+
+A whole number of seconds, minutes or hours.
+
+## template_path
+
+A literal. The project must write exactly this path. [path](#path)
+
+Choose this form for `any`.
 
 | Field | Required | Value | Description |
 | --- | --- | --- | --- |
-| `target` | yes | [name](#name) | Logical workload environment name. |
-| `before_deploy` | no | list of [gate](#gate), min items `1` | Ordered gates evaluated before deployment to this target. Cannot hold a `test` gate. |
-| `after_deploy` | no | list of [gate](#gate), min items `1` | Ordered gates evaluated after deployment to this target. |
+| `any` | yes | `true` | The project may name any file inside its repository. |
+
+Choose this form for `one_of`.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `one_of` | yes | list of [path](#path), min items `1`, distinct items | The project must write one of these. |
+
+## template_approver
+
+A literal. The project must write exactly this approver. [name](#name)
+
+Choose this form for `one_of`.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `one_of` | yes | list of [name](#name), min items `1`, distinct items | The project must write one of these. |
+
+## template_duration
+
+A literal. The project must write a duration of this length. [duration](#duration)
+
+Choose this form for `min`, `max`.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `min` | yes | [duration](#duration) | Shortest duration the project may write. |
+| `max` | yes | [duration](#duration) | Longest duration the project may write. |
+
+Choose this form for `one_of`.
+
+| Field | Required | Value | Description |
+| --- | --- | --- | --- |
+| `one_of` | yes | list of [duration](#duration), min items `1`, distinct items | The project must write one of these. |

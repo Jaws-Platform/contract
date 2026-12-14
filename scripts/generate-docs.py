@@ -60,17 +60,18 @@ def fields(node, prefix=""):
 
 def workload_table(node):
     rows = ["### Fields by workload", "",
-            "Every pipeline requires `workload` and `project_inputs`. The table lists the extra "
-            "fields permitted for each workload. The project supplies `project_inputs` in HCL. A GPU request supplies `submission_inputs` at preview and may omit `optional_submission_inputs`. See the [managed GPU requirements](../gpu.md).", "",
+            "Every pipeline requires `workload`, and every pipeline except `container-service` requires "
+            "`project_inputs`. The table lists the extra fields permitted for each workload. The project supplies `project_inputs` in HCL. A GPU request supplies `submission_inputs` at preview and may omit `optional_submission_inputs`. See the [managed GPU requirements](../gpu.md).", "",
             "| Workload | Other required fields | Other optional fields | Allowed project inputs |",
             "| --- | --- | --- | --- |"]
     for rule in node["allOf"]:
         workload = rule["if"]["properties"]["workload"]["const"]
         policy = rule["then"]
         required = policy.get("required", [])
-        optional = [k for k in policy["propertyNames"]["enum"] if k not in node["required"] + required]
-        inputs = policy["properties"]["project_inputs"]
-        delegated = ("exactly " + code(json.dumps(inputs["const"])) if "const" in inputs
+        optional = [k for k in policy["propertyNames"]["enum"]
+                    if k not in node["required"] + required + ["project_inputs"]]
+        inputs = policy["properties"].get("project_inputs")
+        delegated = ("—" if inputs is None else "exactly " + code(json.dumps(inputs["const"])) if "const" in inputs
                      else choices(inputs["items"]["enum"]))
         rows.append(f"| {code(workload)} | {choices(required) or '—'} | {choices(optional) or '—'} | {delegated} |")
     return rows
@@ -82,13 +83,17 @@ def reference(kind):
     version = schema["properties"]["contract_version"]["const"]
     lines = [f"# {kind.title()} field reference", "",
              f"Contract {version}. Generated from the [{kind} schema](../../{source}).", "",
-             "Named HCL blocks appear as maps keyed by their label. Required fields apply within their "
+             "Named HCL blocks appear as maps keyed by their label, except `stage` blocks, which are a list in "
+             "written order with each label as `name`. Required fields apply within their "
              "containing object. The platform and project guides explain the checks that span declarations.", ""]
     for title, node in [("Top-level fields", schema), *schema["$defs"].items()]:
         lines.extend([f"## {title}", ""])
         for variant in node.get("oneOf", [node]):
             if "oneOf" in node:
-                lines.extend(["Choose this form for " + choices(variant["required"]) + ".", ""])
+                lines.extend([f"Choose this form for {choices(variant['required'])}." if "required" in variant
+                              else f"{variant['description']} {shape(variant)}", ""])
+                if "required" not in variant:
+                    continue
             rows = list(fields(variant))
             if rows:
                 lines.extend(["| Field | Required | Value | Description |", "| --- | --- | --- | --- |", *rows, ""])

@@ -38,34 +38,26 @@
   "routes": {
     "atlas-api/release": [
       {
+        "name": "omega",
         "account_alias": "shared-omega",
-        "after_deploy": [
-          {
-            "test": "image.check"
-          }
-        ],
-        "target": "omega"
+        "check": "image"
       },
       {
-        "account_alias": "atlas-alpha",
-        "target": "alpha"
+        "name": "alpha",
+        "account_alias": "atlas-alpha"
       },
       {
-        "account_alias": "atlas-beta",
-        "target": "beta"
+        "name": "beta",
+        "account_alias": "atlas-beta"
       },
       {
-        "account_alias": "atlas-gamma",
-        "target": "gamma"
+        "name": "gamma",
+        "account_alias": "atlas-gamma"
       },
       {
+        "name": "zeta",
         "account_alias": "atlas-zeta",
-        "before_deploy": [
-          {
-            "approval": "platform-owner"
-          }
-        ],
-        "target": "zeta"
+        "approval": "platform-owner"
       }
     ]
   }

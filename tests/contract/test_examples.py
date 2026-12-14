@@ -13,7 +13,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 REGISTRIES = {
-    "accounts": ("account",), "organizations": ("organization",), "identities": ("managed_group",),
+    "accounts": ("account",), "organizations": ("organization",), "identities": ("managed_group", "approver"),
     "contacts": ("primary_contact", "alternate_contact"),
     "pipelines": ("pipeline",), "profiles": ("profile",),
     "sites": ("site",), "infrastructure": ("infrastructure",), "projects": ("project",),
@@ -21,6 +21,22 @@ REGISTRIES = {
     # Read historical examples as authored before validating against their tagged schemas.
     "onboarding": ("onboarding",), "resource_types": ("resource_type",),
 }
+
+
+def order_blocks(fields, location):
+    """Normalize a service pipeline: one build object, and stages listed in written order."""
+    if "build" in fields:
+        if len(fields["build"]) != 1:
+            raise ValueError(f"{location}: duplicate build")
+        (fields["build"],) = fields["build"]
+    if "stage" in fields:
+        stages = []
+        for block in fields["stage"]:
+            ((name, steps),) = block.items()
+            if any(stage["name"] == name for stage in stages):
+                raise ValueError(f"{location}: duplicate stage {name}")
+            stages.append({"name": name, **steps})
+        fields["stage"] = stages
 
 
 def normalize_blocks(document, block_types, location):
@@ -32,6 +48,8 @@ def normalize_blocks(document, block_types, location):
             ((label, fields),) = block.items()
             if label in entries:
                 raise ValueError(f"{location}: duplicate {kind} {label}")
+            if kind in ("pipeline", "deployment"):
+                order_blocks(fields, f"{location}/{kind}/{label}")
             if kind in children:
                 normalize_blocks(fields, children[kind], f"{location}/{kind}/{label}")
             entries[label] = fields
@@ -77,7 +95,7 @@ def read_fixture(path, block_types, typed=False):
 def read_platform(folder):
     kinds = [kind for kinds in REGISTRIES.values() for kind in kinds]
     platform = read_fixture(folder / "platform.hcl", kinds)
-    typed = platform.get("contract_version") in {"0.19.0", "0.20.0"}
+    typed = platform.get("contract_version") in {"0.19.0", "0.20.0", "0.22.0"}
     if typed:
         platform = read_fixture(folder / "platform.hcl", kinds, typed=True)
     if platform.keys() & {"primary_contact", "alternate_contact"}:
@@ -659,8 +677,7 @@ class ApplicationContract(unittest.TestCase):
                     self.assertEqual(request["project"], key)
                     self.assertEqual(set(project["environments"]), set(expected["projects"][key]["bindings"]))
                     for binding in project["deployments"].values():
-                        stages = hub["pipeline"][binding["pipeline"]]["stages"]
-                        route = [stage["target"] for stage in stages]
+                        route = [stage["name"] for stage in hub["pipeline"][binding["pipeline"]]["stage"]]
                         self.assertEqual(route, [e for e in order if e in route])
                         self.assertLessEqual(set(route), set(project["environments"]))
 
