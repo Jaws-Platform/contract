@@ -49,7 +49,7 @@ func TestExamples(t *testing.T) {
 		"rejected/service-pipeline.hcl", "rejected/service-retarget.hcl",
 		"expressions/platform.hcl", "expressions/expected.json", "expressions/registries/projects.hcl",
 		"expressions/rejected/errors.json", "expressions/rejected/local-cycle.hcl",
-		"image-check/labels.json", "images/platform.hcl", "images/registries/applications.hcl", "images/requests/gateway.hcl"); err != nil {
+		"image-check/labels.json", "pipelines/cases.json", "images/platform.hcl", "images/registries/applications.hcl", "images/requests/gateway.hcl"); err != nil {
 		t.Fatal(err)
 	}
 }
