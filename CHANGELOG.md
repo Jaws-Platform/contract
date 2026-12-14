@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/Jaws-Platform/contract/compare/v0.22.0...v0.22.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **schema:** refuse approval envelopes with line breaks in their base64 ([#54](https://github.com/Jaws-Platform/contract/issues/54)) ([5b40e75](https://github.com/Jaws-Platform/contract/commit/5b40e751ddb12d6609724cb44891b07fe1b40ccc))
+
 ## [0.22.0](https://github.com/Jaws-Platform/contract/compare/v0.21.0...v0.22.0) (2026-12-14)
 
 
