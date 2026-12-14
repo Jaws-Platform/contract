@@ -1,12 +1,12 @@
 # Platform guide
 
-Contract 0.22.0 writes a service pipeline as a [template with limits](#define-a-service-pipeline), and each project writes out the pipeline it runs. To adopt it, update the platform and project headers together. Only `container-service` pipelines and their projects need other changes.
+Contract 0.22.0 writes a service pipeline as a [template with limits](#define-a-service-pipeline), and each project writes out the pipeline it runs. No released Core reads 0.22.0 yet, so stay on your current version until one does. To adopt it, update the platform and project headers together. Only `container-service` pipelines and their projects need other changes.
 
 Keep the [owner entry](../templates/owner/.jaws/platform.hcl) at `.jaws/platform.hcl` in the protected owner repository. Load only named sibling registries under `.jaws/registries/`. [Layout and migration](../templates/README.md)
 
 ## Upgrade from 0.20.0
 
-No declaration version 0.21.0 exists. Update both declaration headers to 0.22.0 together. Only `container-service` pipelines and their deployments change. Other declarations need the header alone.
+**Wait for a Core release that reads 0.22.0. None does yet.** No declaration version 0.21.0 exists. When Core is ready, update both declaration headers to 0.22.0 together. Only `container-service` pipelines and their deployments change. Other declarations need the header alone.
 
 1. In the platform, replace `project_inputs` and `stages` on each service pipeline with a `build` block and one `stage` block per target. `verified_evaluation` has no replacement: no released component read it.
 2. Declare each approver in `registries/identities.hcl`, with the public key that verifies their signature.
@@ -343,9 +343,9 @@ approver "platform-owner" {
 ```
 <!-- end example -->
 
-A range with `min` above `max`, a stage declared twice, or an approval by an undeclared approver makes the template unusable. Readers report that to you and not to each project.
+A range with `min` above `max` or a stage declared twice makes the template unusable. A reader reports that to you and not to each project. An approval must name a declared approver. The schema cannot check that, so the Core release that reads 0.22.0 will.
 
-**A template does not enforce itself yet.** No released component reads service stages while a release runs. Until a Beacon release that runs pipelines is installed, a step holds only because you enrolled the host, the approval and the healthy period to match. Keep the two in step until then.
+**A template does not enforce itself yet.** No released component reads its `build` block, checks that a project fits it, or reads its stages while a release runs. Until a Beacon release that runs pipelines is installed, a step holds only because you enrolled the host, the approval and the healthy period to match. Keep the two in step until then.
 
 Projects cannot read your repository. Give each one a copy of its template, holding only the `pipeline` block, so that its CI can check a change early. [Published copy](../examples/shared/requests/catalog-api.pipeline.hcl)
 

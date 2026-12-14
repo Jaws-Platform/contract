@@ -122,7 +122,7 @@ Every stage deploys. Around the deploy the steps run in one fixed order: approva
 4. Nothing is written that the template lacks.
 5. Every value is inside its limit.
 
-A reader names the field and the template's rule, as in these messages. [All shared cases](../examples/pipelines/cases.json)
+No released component makes this check yet. A reader that does names the field and the template's rule, as in these messages. [All shared cases](../examples/pipelines/cases.json)
 
 ```text
 stage.prod.healthy_for: "2m" is below the template's range, 5m to 30m
