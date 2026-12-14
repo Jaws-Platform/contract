@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.22.0](https://github.com/Jaws-Platform/contract/compare/v0.21.0...v0.22.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** write service pipelines as templates and project instances ([#52](https://github.com/Jaws-Platform/contract/issues/52))
+
+### Features
+
+* **schema:** write service pipelines as templates and project instances ([#52](https://github.com/Jaws-Platform/contract/issues/52)) ([c409815](https://github.com/Jaws-Platform/contract/commit/c409815279a7122125100eb5d039eda51605183c))
+
 ## [0.21.0](https://github.com/Jaws-Platform/contract/compare/v0.20.0...v0.21.0) (2026-12-13)
 
 
