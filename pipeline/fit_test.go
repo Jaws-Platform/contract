@@ -50,6 +50,14 @@ func TestFitCases(t *testing.T) {
 			if got := Fit(c.Pipeline, template, project); !slices.Equal(got, want) {
 				t.Fatalf("got  %+v\nwant %+v", got, want)
 			}
+			resolved, problems := Resolve("catalog-api", "release", c.Pipeline, template, project)
+			digest := ""
+			if problems == nil {
+				digest = Digest(resolved)
+			}
+			if digest != c.Digest {
+				t.Fatalf("digest %q, want %q", digest, c.Digest)
+			}
 		})
 	}
 }
