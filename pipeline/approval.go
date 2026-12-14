@@ -101,11 +101,11 @@ func Verify(e Envelope, key ed25519.PublicKey) (Approval, error) {
 	if len(key) != ed25519.PublicKeySize || weak(key) {
 		return Approval{}, errors.New("approval: invalid public key")
 	}
-	payload, err := base64.StdEncoding.Strict().DecodeString(e.Payload)
+	payload, err := decodeBase64(e.Payload)
 	if err != nil {
 		return Approval{}, errors.New("approval: the payload is not base64")
 	}
-	signature, err := base64.StdEncoding.Strict().DecodeString(e.Signature)
+	signature, err := decodeBase64(e.Signature)
 	if err != nil || !ed25519.Verify(key, signedMessage(payload), signature) {
 		return Approval{}, errors.New("approval: invalid signature")
 	}
@@ -117,6 +117,14 @@ func Verify(e Envelope, key ed25519.PublicKey) (Approval, error) {
 		return Approval{}, err
 	}
 	return a, nil
+}
+
+// decodeBase64 refuses the line breaks that the standard decoder skips.
+func decodeBase64(text string) ([]byte, error) {
+	if strings.ContainsAny(text, "\r\n") {
+		return nil, errors.New("line break in base64")
+	}
+	return base64.StdEncoding.Strict().DecodeString(text)
 }
 
 const keyPrefix = "ed25519:"
