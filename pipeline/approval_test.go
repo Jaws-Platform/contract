@@ -177,6 +177,25 @@ func TestApprovalPayloadIsUnambiguous(t *testing.T) {
 	}
 }
 
+// Two texts of one envelope would look like two approvals to whoever stores them.
+func TestEnvelopesHaveOneText(t *testing.T) {
+	key := testKey(1)
+	good, err := Sign(testApproval(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, split := range []string{"\n", "\r\n"} {
+		for name, e := range map[string]Envelope{
+			"payload":   {good.Payload[:8] + split + good.Payload[8:], good.Signature},
+			"signature": {good.Payload, good.Signature + split},
+		} {
+			if _, err := Verify(e, key.Public().(ed25519.PublicKey)); err == nil {
+				t.Errorf("accepted %q in the %s", split, name)
+			}
+		}
+	}
+}
+
 func TestRestoreAttempts(t *testing.T) {
 	const a = "b92c10c6-0000-4000-8000-000000000001"
 	if got := RestoreAttempt(a, 2); got != a+"-restore-2" {
