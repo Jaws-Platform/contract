@@ -1,11 +1,17 @@
 pipeline "atlas-release" {
-  workload       = "container-service"
-  project_inputs = []
-  stages = [
-    { target = "omega", after_deploy = [{ test = "image.check" }] },
-    { target = "alpha" },
-    { target = "beta" },
-    { target = "gamma" },
-    { target = "zeta", before_deploy = [{ approval = "platform-owner" }] },
-  ]
+  workload = "container-service"
+
+  stage "omega" {
+    check = "image"
+  }
+
+  stage "alpha" {}
+
+  stage "beta" {}
+
+  stage "gamma" {}
+
+  stage "zeta" {
+    approval = "platform-owner"
+  }
 }

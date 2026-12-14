@@ -1,4 +1,10 @@
-contract_version = "0.20.0"
+contract_version = "0.22.0"
 project          = "search-api"
 
-deployment "release" {}
+deployment "release" {
+  pipeline = "development-only"
+
+  stage "dev" {
+    check = "image"
+  }
+}

@@ -17,7 +17,7 @@ func TestSchemas(t *testing.T) {
 }
 
 func TestSchemaVersions(t *testing.T) {
-	for _, version := range []string{"0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0", "0.18.0", "0.19.0", "0.20.0"} {
+	for _, version := range []string{"0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.22.0"} {
 		fsys, err := contract.SchemasFor(version)
 		if err != nil {
 			t.Fatal(err)
@@ -29,8 +29,11 @@ func TestSchemaVersions(t *testing.T) {
 			}
 		}
 	}
-	if _, err := contract.SchemasFor("0.10.0"); err == nil {
-		t.Fatal("unsupported version resolved")
+	// No declaration version 0.21.0 exists: that release left the schemas unchanged.
+	for _, version := range []string{"0.10.0", "0.21.0"} {
+		if _, err := contract.SchemasFor(version); err == nil {
+			t.Fatalf("unsupported version %s resolved", version)
+		}
 	}
 }
 
