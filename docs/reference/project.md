@@ -65,8 +65,8 @@ Choose this form for `pipeline`, `stage`.
 
 ## path
 
-A file inside the repository.
+A file inside the repository, such as `build/Dockerfile`. Letters, digits, `.`, `_`, `-` and `/`, with no `.` or `..` as a part.
 
 ## duration
 
-A whole number of seconds, minutes or hours.
+A whole number of one to six digits that does not start with 0, then `s`, `m` or `h`, such as `5m`.

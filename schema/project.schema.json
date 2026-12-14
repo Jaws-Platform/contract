@@ -101,7 +101,7 @@
       },
       "required": ["name"]
     },
-    "path": {"description": "A file inside the repository.", "type": "string", "pattern": "^[A-Za-z0-9._][A-Za-z0-9._/-]*$", "not": {"pattern": "(^|/)\\.{0,2}(/|$)"}},
-    "duration": {"description": "A whole number of seconds, minutes or hours.", "type": "string", "pattern": "^[1-9][0-9]{0,5}(s|m|h)$"}
+    "path": {"description": "A file inside the repository, such as `build/Dockerfile`. Letters, digits, `.`, `_`, `-` and `/`, with no `.` or `..` as a part.", "type": "string", "pattern": "^[A-Za-z0-9._][A-Za-z0-9._/-]*$", "not": {"pattern": "(^|/)\\.{0,2}(/|$)"}},
+    "duration": {"description": "A whole number of one to six digits that does not start with 0, then `s`, `m` or `h`, such as `5m`.", "type": "string", "pattern": "^[1-9][0-9]{0,5}(s|m|h)$"}
   }
 }
